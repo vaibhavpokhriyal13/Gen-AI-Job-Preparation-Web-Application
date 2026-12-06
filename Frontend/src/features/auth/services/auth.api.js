@@ -66,16 +66,10 @@ export async function logout() {
 }
 
 
+// Errors propagate so the auth context can tell an expired session (401) from a network error
 export async function getMe() {
-
-    try {
-        const response = await api.get('/api/auth/get-me', {
-        },)
-
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
+    const response = await api.get('/api/auth/get-me')
+    return response.data
 
 
 }

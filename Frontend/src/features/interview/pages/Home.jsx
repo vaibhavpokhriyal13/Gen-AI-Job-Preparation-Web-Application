@@ -5,6 +5,9 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth/hooks/useAuth'
 
+const MAX_JD_CHARS = 5000
+const MAX_RESUME_BYTES = 3 * 1024 * 1024 // must match the backend multer limit
+
 const GENERATION_STEPS = [
     "Analyzing target job requirements & core skills...",
     "Parsing your profile details and experience...",
@@ -25,6 +28,8 @@ const Home = () => {
     const [isLoggingOut, setIsLoggingOut] = useState(false)
     const [selectedFile, setSelectedFile] = useState(null)
     const [currentStepIndex, setCurrentStepIndex] = useState(0)
+    const [formError, setFormError] = useState("")
+    const [isDragging, setIsDragging] = useState(false)
     const resumeInputRef = useRef()
     const longWaitTimerRef = useRef(null)
 
@@ -66,11 +71,31 @@ const Home = () => {
 
 
 
-    const handleFileChange = (e) => {
-        const file = e.target.files[0]
-        if (file) {
-            setSelectedFile(file)
+    // Only PDFs are parsed by the backend, and it rejects files over 3 MB
+    const acceptFile = (file) => {
+        if (!file) return
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name)
+        if (!isPdf) {
+            setFormError("Please upload your resume as a PDF.")
+            return
         }
+        if (file.size > MAX_RESUME_BYTES) {
+            setFormError("Resume must be 3 MB or smaller.")
+            return
+        }
+        setFormError("")
+        setSelectedFile(file)
+    }
+
+    const handleFileChange = (e) => {
+        acceptFile(e.target.files[0])
+        e.target.value = ""
+    }
+
+    const handleDrop = (e) => {
+        e.preventDefault()
+        setIsDragging(false)
+        acceptFile(e.dataTransfer.files?.[0])
     }
 
     const handleRemoveFile = () => {
@@ -82,12 +107,13 @@ const Home = () => {
 
     const handleGenerateReport = async () => {
         const resumeFile = selectedFile
-        if (!resumeFile && !selfDescription.trim()) {
-            alert("Please provide either a resume or a self-description to continue.");
+        setFormError("")
+        if (!jobDescription.trim()) {
+            setFormError("Please paste the job description to continue.");
             return;
         }
-        if (!jobDescription.trim()) {
-            alert("Please paste the job description to continue.");
+        if (!resumeFile && !selfDescription.trim()) {
+            setFormError("Please provide either a resume or a self-description to continue.");
             return;
         }
         setIsGenerating(true)
@@ -99,12 +125,12 @@ const Home = () => {
             if (data && (data._id || data.id)) {
                 navigate(`/interview/${data._id || data.id}`);
             } else {
-                alert("Something went wrong generating your report. Please try again.");
+                setFormError("Something went wrong generating your report. Please try again.");
             }
         } catch (error) {
             console.error("Failed to generate report:", error);
             const errorMsg = error.response?.data?.message || "Something went wrong generating your report. Please try again.";
-            alert(errorMsg);
+            setFormError(errorMsg);
         } finally {
             setIsGenerating(false)
             setIsLongWait(false)
@@ -119,7 +145,7 @@ const Home = () => {
 
             {/* ── Logging Out Overlay ── */}
             {isLoggingOut && (
-                <div className='generating-overlay'>
+                <div className='generating-overlay' role='status' aria-live='polite'>
                     <div className='generating-overlay__card'>
                         <div className='generating-overlay__spinner'>
                             <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" style={{ animation: 'spinRotate 1.4s linear infinite', width: '56px', height: '56px' }}>
@@ -137,7 +163,7 @@ const Home = () => {
 
             {/* ── Loading Overlay ── */}
             {isGenerating && (
-                <div className='generating-overlay'>
+                <div className='generating-overlay' role='status' aria-live='polite'>
                     <div className='generating-overlay__card'>
                         <div className='generating-overlay__spinner'>
                             <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
@@ -164,13 +190,13 @@ const Home = () => {
 
             {/* Top Navigation Bar */}
             <nav className='home-nav-bar'>
-                <div className='home-nav-bar__brand' onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-                    <span className='home-nav-bar__logo'>
+                <a className='home-nav-bar__brand' href="/" onClick={(e) => { e.preventDefault(); navigate("/") }}>
+                    <span className='home-nav-bar__logo' aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" /></svg>
                     </span>
                     <span className='home-nav-bar__name'>PrepAi</span>
-                </div>
-                <button className='home-logout-btn' onClick={onLogoutClick}>
+                </a>
+                <button type='button' className='home-logout-btn' onClick={onLogoutClick}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
                     Log Out
                 </button>
@@ -191,15 +217,18 @@ const Home = () => {
                             <span className='panel__icon'>
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></svg>
                             </span>
-                            <h2>Target Job Description</h2>
+                            <h2 id='jd-heading'>Target Job Description</h2>
                             <span className='badge badge--required'>Required</span>
                         </div>
                         <textarea onChange={(e) => setJobDescription(e.target.value)}
+                            value={jobDescription}
                             className='panel__textarea'
+                            aria-labelledby='jd-heading'
+                            aria-describedby='jd-counter'
                             placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
-                            maxLength={5000}
+                            maxLength={MAX_JD_CHARS}
                         />
-                        <div className='char-counter'>0 / 5000 chars</div>
+                        <div id='jd-counter' className='char-counter'>{jobDescription.length} / {MAX_JD_CHARS} chars</div>
                     </div>
 
                     {/* Vertical Divider */}
@@ -216,7 +245,7 @@ const Home = () => {
 
                         {/* Upload Resume */}
                         <div className='upload-section'>
-                            <label className='section-label'>
+                            <label className='section-label' htmlFor='resume'>
                                 Upload Resume
                                 <span className='badge badge--best'>Best Results</span>
                             </label>
@@ -231,18 +260,24 @@ const Home = () => {
                                             <p className='file-size'>{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
                                         </div>
                                     </div>
-                                    <button type='button' className='remove-file-btn' onClick={handleRemoveFile}>
+                                    <button type='button' className='remove-file-btn' onClick={handleRemoveFile} aria-label={`Remove ${selectedFile.name}`}>
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                                     </button>
                                 </div>
                             ) : (
-                                <label className='dropzone' htmlFor='resume'>
+                                <label
+                                    className={`dropzone ${isDragging ? 'dropzone--dragging' : ''}`}
+                                    htmlFor='resume'
+                                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
+                                    onDragLeave={() => setIsDragging(false)}
+                                    onDrop={handleDrop}
+                                >
                                     <span className='dropzone__icon'>
                                         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
                                     </span>
                                     <p className='dropzone__title'>Click to upload or drag &amp; drop</p>
-                                    <p className='dropzone__subtitle'>PDF or DOCX (Max 5MB)</p>
-                                    <input ref={resumeInputRef} onChange={handleFileChange} hidden type='file' id='resume' name='resume' accept='.pdf,.docx' />
+                                    <p className='dropzone__subtitle'>PDF only (max 3 MB)</p>
+                                    <input ref={resumeInputRef} onChange={handleFileChange} className='visually-hidden' type='file' id='resume' name='resume' accept='application/pdf,.pdf' />
                                 </label>
                             )}
                         </div>
@@ -254,6 +289,7 @@ const Home = () => {
                         <div className='self-description'>
                             <label className='section-label' htmlFor='selfDescription'>Quick Self-Description</label>
                             <textarea onChange={(e) => setSelfDescription(e.target.value)}
+                                value={selfDescription}
                                 id='selfDescription'
                                 name='selfDescription'
                                 className='panel__textarea panel__textarea--short'
@@ -271,6 +307,10 @@ const Home = () => {
                     </div>
                 </div>
 
+                {formError && (
+                    <p className='form-error' role='alert'>{formError}</p>
+                )}
+
                 {/* Card Footer */}
                 <div className='interview-card__footer'>
                     <span className='footer-info'>AI-Powered Strategy Generation</span>
@@ -278,7 +318,7 @@ const Home = () => {
                         onClick={handleGenerateReport}
                         className='generate-btn'
                         disabled={isGenerating}
-                        style={{ opacity: isGenerating ? 0.7 : 1, cursor: isGenerating ? 'not-allowed' : 'pointer' }}
+                        aria-busy={isGenerating}
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" /></svg>
                         {isGenerating ? "Generating..." : "Generate My Interview Strategy"}
@@ -290,11 +330,20 @@ const Home = () => {
             {reports.length > 0 && (
                 <section className='recent-reports '>
                     <h2>My Recent Interview Plans</h2>
-                    <ul className='reports-list flex flex-column gap-0.75rem'>
+                    <ul className='reports-list'>
                         {reports.map(report => (
                             <li key={report._id} className='report-item' onClick={() => navigate(`/interview/${report._id}`)}>
                                 <div className='report-item__details'>
-                                    <h3>{report.title || "Untitled Position"}</h3>
+                                    <h3>
+                                        {/* Real link so the row is reachable by keyboard and can open in a new tab */}
+                                        <a
+                                            className='report-item__link'
+                                            href={`/interview/${report._id}`}
+                                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`/interview/${report._id}`) }}
+                                        >
+                                            {report.title || "Untitled Position"}
+                                        </a>
+                                    </h3>
                                     <div className='report-item__meta-row'>
                                         <span className='report-meta'>{new Date(report.createdAt).toLocaleDateString()}</span>
                                         <span className='report-match-score'>Match: {report.matchScore}%</span>
@@ -307,6 +356,7 @@ const Home = () => {
                                         handleDeleteReport(report._id)
                                     }}
                                     title='Delete Plan'
+                                    aria-label={`Delete plan: ${report.title || "Untitled Position"}`}
                                     type='button'
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -320,12 +370,6 @@ const Home = () => {
 
 
 
-            {/* Page Footer */}
-            <footer className='page-footer'>
-                <a href='#'>Privacy Policy</a>
-                <a href='#'>Terms of Service</a>
-                <a href='#'>Help Center</a>
-            </footer>
         </div>
     )
 }

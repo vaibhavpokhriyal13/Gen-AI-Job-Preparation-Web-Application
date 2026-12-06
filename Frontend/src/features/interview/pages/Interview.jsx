@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import '../style/interview.scss'
 import { useInterview } from '../hooks/useInterview'
-import { useParams, useNavigate } from 'react-router'
+import { useParams, useNavigate, Link } from 'react-router'
 import { useAuth } from '../../auth/hooks/useAuth'
 import { evaluateCandidateAnswer, getElevatorPitch, sendLiveInterviewTurn } from '../services/interview.api'
 
@@ -130,6 +130,7 @@ const PracticeAnswerPanel = ({ question, intention, modelAnswer }) => {
                     className={`mock-mic-btn ${isListening ? 'mock-mic-btn--active' : ''}`}
                     onClick={toggleListening}
                     title={isListening ? "Stop voice recording" : "Speak answer into microphone"}
+                    aria-pressed={isListening}
                 >
                     <span className='mock-mic-dot' />
                     {isListening ? "Recording... (Click to Stop)" : "🎙️ Speak Answer"}
@@ -138,6 +139,7 @@ const PracticeAnswerPanel = ({ question, intention, modelAnswer }) => {
 
             <textarea
                 className='mock-practice__textarea'
+                aria-label='Your practice answer'
                 placeholder="Click 'Speak Answer' to speak into your mic, or type your practice response here..."
                 value={answerText}
                 onChange={(e) => setAnswerText(e.target.value)}
@@ -266,13 +268,24 @@ const QuestionCard = ({ item, index }) => {
 
     return (
         <div className='q-card'>
-            <div className='q-card__header' onClick={() => setOpen(o => !o)}>
+            <div
+                className='q-card__header'
+                role='button'
+                tabIndex={0}
+                aria-expanded={open}
+                onClick={() => setOpen(o => !o)}
+                onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o) }
+                }}
+            >
                 <span className='q-card__index'>Q{index + 1}</span>
                 <p className='q-card__question'>{item.question}</p>
                 <button
                     type="button"
                     className={`q-card__speaker ${speakingTarget === 'question' ? 'q-card__speaker--playing' : ''}`}
                     title={speakingTarget === 'question' ? "Stop audio" : "Listen to question"}
+                    aria-label={speakingTarget === 'question' ? "Stop audio" : "Listen to question"}
                     onClick={(e) => toggleSpeech(e, item.question, 'question')}
                 >
                     {speakingTarget === 'question' ? (
@@ -281,7 +294,7 @@ const QuestionCard = ({ item, index }) => {
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /></svg>
                     )}
                 </button>
-                <span className={`q-card__chevron ${open ? 'q-card__chevron--open' : ''}`}>
+                <span className={`q-card__chevron ${open ? 'q-card__chevron--open' : ''}`} aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
             </div>
@@ -336,10 +349,15 @@ const QuestionCard = ({ item, index }) => {
 const AtsHeatmapView = ({ report }) => {
     const [copiedIndex, setCopiedIndex] = useState(null)
 
-    const copyBullet = (text, idx) => {
-        navigator.clipboard.writeText(text)
-        setCopiedIndex(idx)
-        setTimeout(() => setCopiedIndex(null), 2000)
+    const copyBullet = async (text, idx) => {
+        try {
+            await navigator.clipboard.writeText(text)
+            setCopiedIndex(idx)
+            setTimeout(() => setCopiedIndex(null), 2000)
+        } catch (err) {
+            console.error("Copy failed:", err)
+            alert("Couldn't copy automatically. Please select the text and copy it manually.")
+        }
     }
 
     const passCategory = report.matchScore >= 80 ? 'High ATS Pass Rate' : report.matchScore >= 60 ? 'Moderate ATS Pass Rate' : 'Low ATS Pass Rate - Action Needed';
@@ -434,6 +452,7 @@ const AtsHeatmapView = ({ report }) => {
 const ElevatorPitchView = ({ interviewId }) => {
     const [pitchData, setPitchData] = useState(null)
     const [isLoading, setIsLoading] = useState(false)
+    const [loadError, setLoadError] = useState('')
     const [secondsLeft, setSecondsLeft] = useState(60)
     const [isTimerRunning, setIsTimerRunning] = useState(false)
     const timerRef = useRef(null)
@@ -448,11 +467,13 @@ const ElevatorPitchView = ({ interviewId }) => {
 
     const loadPitch = async (regenerate = false) => {
         setIsLoading(true)
+        setLoadError('')
         try {
             const res = await getElevatorPitch(interviewId, regenerate)
             setPitchData(res.pitchData)
         } catch (err) {
             console.error("Failed to load elevator pitch:", err)
+            setLoadError(err.response?.data?.message || "Failed to generate the elevator pitch. Please try again.")
         } finally {
             setIsLoading(false)
         }
@@ -486,6 +507,10 @@ const ElevatorPitchView = ({ interviewId }) => {
 
     const listenToPitch = () => {
         if (!pitchData?.pitch) return
+        if (!('speechSynthesis' in window)) {
+            alert("Audio playback is not supported in this browser.")
+            return
+        }
         window.speechSynthesis.cancel()
         const utterance = new SpeechSynthesisUtterance(pitchData.pitch)
         utterance.rate = 0.95
@@ -510,12 +535,21 @@ const ElevatorPitchView = ({ interviewId }) => {
                 </div>
             )}
 
+            {!isLoading && loadError && (
+                <div className='inline-error' role='alert'>
+                    <p>{loadError}</p>
+                    <button type="button" className='mock-clear-btn' onClick={() => loadPitch(!!pitchData)}>
+                        Try Again
+                    </button>
+                </div>
+            )}
+
             {!isLoading && pitchData && (
                 <>
                     {/* Teleprompter Box */}
                     <div className='teleprompter-card'>
                         <div className='teleprompter-card__header'>
-                            <div className='teleprompter-timer-badge'>
+                            <div className='teleprompter-timer-badge' role='timer' aria-live='off'>
                                 ⏱️ {secondsLeft}s left
                             </div>
                             <div className='teleprompter-controls'>
@@ -719,6 +753,9 @@ const LiveInterviewView = ({ interviewId, roleTitle }) => {
             }
         } catch (err) {
             console.error("Error submitting live interview turn:", err)
+            // Restore the transcript and the typed answer so the user can retry without retyping
+            setMessages(messages)
+            setReplyText(trimmed)
             alert(err.response?.data?.message || "Failed to get AI follow-up. Please try again.")
         } finally {
             setIsThinking(false)
@@ -744,6 +781,7 @@ const LiveInterviewView = ({ interviewId, roleTitle }) => {
                     <button
                         type="button"
                         className={`mock-clear-btn ${autoSpeak ? 'live-voice-on' : ''}`}
+                        aria-pressed={autoSpeak}
                         onClick={() => {
                             if (autoSpeak) window.speechSynthesis?.cancel()
                             setAutoSpeak(v => !v)
@@ -768,7 +806,7 @@ const LiveInterviewView = ({ interviewId, roleTitle }) => {
                 </div>
             ) : (
                 <div className='live-arena'>
-                    <div className='live-transcript'>
+                    <div className='live-transcript' aria-live='polite'>
                         {messages.map((msg, idx) => (
                             <div key={idx} className={`live-bubble live-bubble--${msg.role}`}>
                                 <div className='live-bubble__meta'>
@@ -841,6 +879,7 @@ const LiveInterviewView = ({ interviewId, roleTitle }) => {
                         <div className='live-input-bar'>
                             <textarea
                                 className='mock-practice__textarea'
+                                aria-label='Your answer'
                                 placeholder="Click 'Speak' to answer via microphone, or type your response..."
                                 value={replyText}
                                 onChange={(e) => setReplyText(e.target.value)}
@@ -907,6 +946,8 @@ const Interview = () => {
     const [isLongWait, setIsLongWait] = useState(false)
     const [isLoggingOut, setIsLoggingOut] = useState(false)
     const [currentStepIndex, setCurrentStepIndex] = useState(0)
+    // Keyed by id so a stale error from a previous URL is ignored without resetting state in the effect
+    const [loadFailure, setLoadFailure] = useState({ id: null, message: '' })
     const longWaitTimerRef = useRef(null)
 
     const navigate = useNavigate()
@@ -914,7 +955,7 @@ const Interview = () => {
 
 
     const { interviewId } = useParams() // Get ID from url parameters
-    const { loading, getReportById, report, getResumePdf } = useInterview()
+    const { getReportById, report, getResumePdf } = useInterview()
 
     const onLogoutClick = async () => {
         if (window.confirm("Are you sure you want to log out?")) {
@@ -932,7 +973,9 @@ const Interview = () => {
     // Fetch report when the page mounts or when ID in URL changes
     useEffect(() => {
         if (interviewId) {
-            getReportById(interviewId)
+            getReportById(interviewId).then((err) => {
+                if (err) setLoadFailure({ id: interviewId, message: err })
+            })
         }
     }, [interviewId])
 
@@ -950,6 +993,7 @@ const Interview = () => {
 
 
     const handleDownloadPdf = async () => {
+        if (isDownloading) return
         setIsDownloading(true)
         setIsLongWait(false)
         longWaitTimerRef.current = setTimeout(() => setIsLongWait(true), 35000)
@@ -965,8 +1009,22 @@ const Interview = () => {
         }
     }
 
+    const loadError = loadFailure.id === interviewId ? loadFailure.message : ''
+    if (loadError) {
+        return (
+            <main className='interview-page interview-page--error'>
+                <div className='interview-error-card' role='alert'>
+                    <h1>Interview plan not available</h1>
+                    <p>{loadError}</p>
+                    <Link to='/' className='button primary-button'>Back to my plans</Link>
+                </div>
+            </main>
+        )
+    }
+
     // Show loading / prevent crash if report is not yet loaded
-    if (loading || !report || (report._id !== interviewId && report.id !== interviewId)) {
+    const isReportReady = report && (report._id === interviewId || report.id === interviewId)
+    if (!isReportReady) {
         return (
             <div className='interview-page' style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#0d1117' }}>
                 <div className='generating-overlay' style={{ position: 'relative', background: 'none', backdropFilter: 'none' }}>
@@ -976,8 +1034,8 @@ const Interview = () => {
                                 <circle cx="25" cy="25" r="20" fill="none" strokeWidth="4" />
                             </svg>
                         </div>
-                        <p className='generating-overlay__title' style={{ marginTop: '1.25rem' }}>Processing request&hellip;</p>
-                        <p className='generating-overlay__sub'>Please wait a moment while we complete this action...</p>
+                        <p className='generating-overlay__title' role='status' style={{ marginTop: '1.25rem' }}>Loading your interview plan&hellip;</p>
+                        <p className='generating-overlay__sub'>Fetching questions, skill gaps and your road map.</p>
                         <div className='generating-overlay__dots' style={{ marginTop: '1rem' }}>
                             <span /><span /><span />
                         </div>
@@ -997,7 +1055,7 @@ const Interview = () => {
 
             {/* ── Logging Out Overlay ── */}
             {isLoggingOut && (
-                <div className='generating-overlay'>
+                <div className='generating-overlay' role='status' aria-live='polite'>
                     <div className='generating-overlay__card'>
                         <div className='generating-overlay__spinner'>
                             <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" style={{ animation: 'spinRotate 1.4s linear infinite', width: '56px', height: '56px' }}>
@@ -1015,7 +1073,7 @@ const Interview = () => {
 
             {/* ── Loading Overlay for PDF generation ── */}
             {isDownloading && (
-                <div className='generating-overlay'>
+                <div className='generating-overlay' role='status' aria-live='polite'>
                     <div className='generating-overlay__card'>
                         <div className='generating-overlay__spinner'>
                             <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
@@ -1029,7 +1087,7 @@ const Interview = () => {
                             </>
                         ) : (
                             <>
-                                <p className='generating-overlay__title'>Loading your Interview Strategy&hellip;</p>
+                                <p className='generating-overlay__title'>Generating your tailored resume PDF&hellip;</p>
                                 <p className='generating-overlay__sub'>{PDF_STEPS[currentStepIndex]}</p>
                             </>
                         )}
@@ -1045,25 +1103,28 @@ const Interview = () => {
                 {/* ── Left Nav ── */}
                 <nav className='interview-nav'>
                     <div className="nav-content">
-                        <div className="interview-brand-header" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-                            <span className="interview-brand-logo">
+                        <Link to="/" className="interview-brand-header" aria-label="PrepAi home">
+                            <span className="interview-brand-logo" aria-hidden="true">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" /></svg>
                             </span>
                             <span className="interview-brand-name">PrepAi</span>
-                        </div>
+                        </Link>
                         <p className='interview-nav__label'>Sections</p>
                         {NAV_ITEMS.map(item => (
                             <button
                                 key={item.id}
+                                type="button"
                                 className={`interview-nav__item ${activeNav === item.id ? 'interview-nav__item--active' : ''}`}
+                                aria-current={activeNav === item.id ? 'page' : undefined}
                                 onClick={() => setActiveNav(item.id)}
                             >
-                                <span className='interview-nav__icon'>{item.icon}</span>
+                                <span className='interview-nav__icon' aria-hidden="true">{item.icon}</span>
                                 {item.label}
                             </button>
                         ))}
                         {/* Logout button - mobile only (scrolls horizontally with sections) */}
                         <button
+                            type="button"
                             onClick={onLogoutClick}
                             className='interview-nav__logout interview-nav__logout--mobile'>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
@@ -1074,6 +1135,8 @@ const Interview = () => {
                     <div className='interview-nav__actions-desktop'>
                         {/* Download button — desktop only (hidden on mobile via CSS) */}
                         <button
+                            type="button"
+                            disabled={isDownloading}
                             onClick={handleDownloadPdf}
                             className='button primary-button interview-nav__download'>
                             <svg height={"0.8rem"} style={{ marginRight: "0.8rem" }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path></svg>
@@ -1081,6 +1144,7 @@ const Interview = () => {
                         </button>
                         {/* Logout button — desktop only (hidden on mobile via CSS) */}
                         <button
+                            type="button"
                             onClick={onLogoutClick}
                             className='interview-nav__logout-desktop'>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
@@ -1154,7 +1218,7 @@ const Interview = () => {
                 <aside className='interview-sidebar'>
 
                     {/* Match Score */}
-                    <div className='match-score'>
+                    <div className='match-score' role='img' aria-label={`Match score ${report.matchScore} percent`}>
                         <p className='match-score__label'>Match Score</p>
                         <div className={`match-score__ring ${scoreColor}`}>
                             <svg className='match-score__svg' viewBox="0 0 80 80">
@@ -1201,6 +1265,8 @@ const Interview = () => {
                 {/* ── Mobile-only Download Resume (last on mobile) ── */}
                 <div className='mobile-download'>
                     <button
+                        type="button"
+                        disabled={isDownloading}
                         onClick={handleDownloadPdf}
                         className='button primary-button mobile-download__btn'>
                         <svg height={"0.8rem"} style={{ marginRight: "0.8rem" }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path></svg>

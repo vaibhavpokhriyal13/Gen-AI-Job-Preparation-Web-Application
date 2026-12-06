@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router'
+import { useNavigate, Link, Navigate } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import "../auth.form.scss"
 
@@ -14,12 +14,11 @@ const Register = () => {
     const [isWakeUpNotice, setIsWakeUpNotice] = useState(false)
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-    const [agreeTerms, setAgreeTerms] = useState(false)
 
     // Password strength state
     const [pwdStrength, setPwdStrength] = useState({ score: 0, text: "", color: "" })
 
-    const { loading, handleRegister } = useAuth()
+    const { loading, user, handleRegister } = useAuth()
 
     const checkPasswordStrength = (pwd) => {
         if (!pwd) {
@@ -55,8 +54,8 @@ const Register = () => {
             setError("Passwords do not match")
             return
         }
-        if (!agreeTerms) {
-            setError("Please agree to the Terms & Privacy Policy")
+        if (password.length < 6) {
+            setError("Password must be at least 6 characters")
             return
         }
         setIsSubmitting(true)
@@ -82,9 +81,13 @@ const Register = () => {
         }
     }, [loading])
 
+    if (user && !isSubmitting) {
+        return <Navigate to="/" replace />
+    }
+
     if (loading) {
         return (
-            <main className="auth-page" style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <main className="auth-page" role="status" style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div className='generating-overlay' style={{ position: 'relative', background: 'none', backdropFilter: 'none' }}>
                     <div className='generating-overlay__card' style={{ boxShadow: 'none', border: 'none', background: 'none', maxWidth: '420px', width: '90%' }}>
                         <div className='generating-overlay__spinner'>
@@ -116,7 +119,7 @@ const Register = () => {
                     <div className="auth-card-wrapper">
                         {/* Logo / Brand Header */}
                         <div className="auth-brand">
-                            <span className="auth-brand__logo">
+                            <span className="auth-brand__logo" aria-hidden="true">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" /></svg>
                             </span>
                             <span className="auth-brand__name">PrepAi</span>
@@ -125,10 +128,10 @@ const Register = () => {
                         {/* Welcomes */}
                         <div className="auth-header">
                             <h1>Create Account</h1>
-                            <p>Join thousands of candidates preparing for their dream roles.</p>
+                            <p>Paste a job description, add your resume, and get a tailored interview plan.</p>
                         </div>
 
-                        {error && <p className="error-message">{error}</p>}
+                        {error && <p className="error-message" role="alert">{error}</p>}
 
                         {/* Registration Form */}
                         <form onSubmit={handleSubmit} className="auth-form">
@@ -139,6 +142,7 @@ const Register = () => {
                                     type="text"
                                     id="username"
                                     name="username"
+                                    autoComplete="username"
                                     placeholder="yourusername"
                                     disabled={isSubmitting}
                                     required
@@ -152,6 +156,7 @@ const Register = () => {
                                     type="email"
                                     id="email"
                                     name="email"
+                                    autoComplete="email"
                                     placeholder="name@company.com"
                                     disabled={isSubmitting}
                                     required
@@ -166,6 +171,9 @@ const Register = () => {
                                         type={showPassword ? "text" : "password"}
                                         id="password"
                                         name="password"
+                                        autoComplete="new-password"
+                                        minLength={6}
+                                        aria-describedby="pwd-strength"
                                         placeholder="••••••••"
                                         disabled={isSubmitting}
                                         required
@@ -175,6 +183,8 @@ const Register = () => {
                                         className="password-toggle"
                                         onClick={() => setShowPassword(!showPassword)}
                                         title={showPassword ? "Hide password" : "Show password"}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        aria-pressed={showPassword}
                                     >
                                         {showPassword ? (
                                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
@@ -196,7 +206,7 @@ const Register = () => {
                                                 }}
                                             />
                                         </div>
-                                        <span className="pwd-strength-text" style={{ color: pwdStrength.color }}>
+                                        <span id="pwd-strength" className="pwd-strength-text" aria-live="polite" style={{ color: pwdStrength.color }}>
                                             {pwdStrength.text} Password
                                         </span>
                                     </div>
@@ -211,6 +221,7 @@ const Register = () => {
                                         type={showConfirmPassword ? "text" : "password"}
                                         id="confirmPassword"
                                         name="confirmPassword"
+                                        autoComplete="new-password"
                                         placeholder="••••••••"
                                         disabled={isSubmitting}
                                         required
@@ -220,6 +231,8 @@ const Register = () => {
                                         className="password-toggle"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                         title={showConfirmPassword ? "Hide password" : "Show password"}
+                                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                                        aria-pressed={showConfirmPassword}
                                     >
                                         {showConfirmPassword ? (
                                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
@@ -230,24 +243,11 @@ const Register = () => {
                                 </div>
                             </div>
 
-                            {/* Terms check */}
-                            <div className="auth-options-row">
-                                <label className="remember-checkbox agree-terms">
-                                    <input
-                                        type="checkbox"
-                                        checked={agreeTerms}
-                                        onChange={(e) => setAgreeTerms(e.target.checked)}
-                                        required
-                                    />
-                                    <span>I agree to the <a href="#" onClick={(e) => { e.preventDefault(); alert("Terms & Privacy Policy feature coming soon!") }}>Terms &amp; Privacy Policy</a></span>
-                                </label>
-                            </div>
-
                             <button
                                 type="submit"
                                 className="button primary-button auth-submit-btn"
                                 disabled={isSubmitting}
-                                style={{ opacity: isSubmitting ? 0.7 : 1 }}
+                                aria-busy={isSubmitting}
                             >
                                 {isSubmitting ? "Creating Account..." : "Create Account"}
                             </button>
@@ -264,11 +264,11 @@ const Register = () => {
                 <div className="auth-right">
                     <div className="auth-illustration-container">
                         <div className="auth-floating-art">
-                            <svg className="art-svg" viewBox="0 0 500 400" width="100%" height="100%">
+                            <svg className="art-svg" aria-hidden="true" focusable="false" viewBox="0 0 500 400" width="100%" height="100%">
                                 <defs>
                                     <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                                         <stop offset="0%" stopColor="#ff2d78" stopOpacity="0.4" />
-                                        <stop offset="100%" stopColor="#c084fc" stopOpacity="0" />
+                                        <stop offset="100%" stopColor="#ff7aa8" stopOpacity="0" />
                                     </linearGradient>
                                     <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                                         <stop offset="0%" stopColor="#1f293d" />
@@ -299,7 +299,7 @@ const Register = () => {
                                 <rect x="160" y="152" width="35" height="4" rx="2" fill="#7d8590" />
                                 <rect x="270" y="140" width="80" height="6" rx="2" fill="#7d8590" />
                                 <rect x="270" y="152" width="110" height="4" rx="2" fill="#ff2d78" opacity="0.6" />
-                                <circle cx="130" cy="225" r="12" fill="rgba(192, 132, 252, 0.2)" />
+                                <circle cx="130" cy="225" r="12" fill="rgba(255, 45, 120, 0.2)" />
                                 <rect x="160" y="215" width="120" height="6" rx="2" fill="#e6edf3" />
                                 <rect x="160" y="227" width="80" height="4" rx="2" fill="#7d8590" />
                             </svg>

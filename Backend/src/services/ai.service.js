@@ -185,8 +185,6 @@ Job Description: ${cleanJobDesc}
         },
         modelsToTry: ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     });
-    console.log(response.text);
-
     // Parse the AI response
     let parsedData = JSON.parse(response.text);
 
@@ -223,27 +221,23 @@ async function generatePdfFromHtml(htmlContent) {
         args: [
             "--no-sandbox",
             "--disable-setuid-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-web-security",
-            "--disable-features=IsolateOrigins,site-per-process"
+            "--disable-dev-shm-usage"
         ]
     });
 
-    const page = await browser.newPage()
-
     try {
-        // Block external resources (fonts, images from CDNs) that cause networkidle0 to hang on Render
+        const page = await browser.newPage()
+
+        // The HTML is model output built from user-supplied text, so treat it as untrusted:
+        // no scripts, and no network requests at all (prevents SSRF from the server).
+        await page.setJavaScriptEnabled(false)
         await page.setRequestInterception(true)
         page.on("request", (req) => {
-            const resourceType = req.resourceType()
             const url = req.url()
-            // Block external font/image requests - keep only inline styles & local resources
-            if (["image", "media"].includes(resourceType)) {
-                req.abort()
-            } else if (resourceType === "font" && url.startsWith("http")) {
-                req.abort()
-            } else {
+            if (url.startsWith("data:") || url === "about:blank") {
                 req.continue()
+            } else {
+                req.abort()
             }
         })
 

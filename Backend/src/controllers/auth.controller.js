@@ -15,7 +15,7 @@ const getCookieOptions = (req) => {
         httpOnly: true,
         secure: isProduction,           // must be true for SameSite=None
         sameSite: isProduction ? "none" : "lax",  // none = allow cross-origin cookies
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days (increased from 1 day)
+        maxAge: 24 * 60 * 60 * 1000 // 1 day, same as the JWT expiry
     };
 };
 
@@ -44,13 +44,20 @@ async function registerUserController(req, res) {
     const { username, email, password } = req.body
 
 
-    if (!username || !email || !password) {
+    if (typeof username !== "string" || typeof email !== "string" || typeof password !== "string" ||
+        !username.trim() || !email.trim() || !password) {
         return res.status(400).json({
             message: "Please provide username,email and password"
         })
     }
+    // The schema's minlength only sees the bcrypt hash, so check the raw password here
+    if (password.length < 6) {
+        return res.status(400).json({
+            message: "Password must be at least 6 characters"
+        })
+    }
     const isUserAlreadyExists = await userModel.findOne({
-        $or: [{ username }, { email }]
+        $or: [{ username: username.trim() }, { email: email.trim().toLowerCase() }]
     });
     if (isUserAlreadyExists) {
         return res.status(400).json({
@@ -95,7 +102,13 @@ async function registerUserController(req, res) {
 async function loginUserController(req, res) {
     const { email, password } = req.body
 
-    const user = await userModel.findOne({ email })
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+        return res.status(400).json({
+            message: "Invalid email or password"
+        })
+    }
+
+    const user = await userModel.findOne({ email: email.trim().toLowerCase() })
 
     if (!user) {
         return res.status(400).json({
@@ -139,8 +152,12 @@ async function loginUserController(req, res) {
 
 
 async function logoutUserController(req, res) {
-    const token = req.cookies.token
-    if (token) {
+    // Blacklist both the cookie token and the Authorization header token (mobile fallback)
+    const tokens = new Set()
+    if (req.cookies.token) tokens.add(req.cookies.token)
+    const authHeader = req.headers["authorization"]
+    if (authHeader && authHeader.startsWith("Bearer ")) tokens.add(authHeader.split(" ")[1])
+    for (const token of tokens) {
         await tokenBlacklistModel.create({ token })
     }
 
@@ -161,7 +178,11 @@ async function logoutUserController(req, res) {
 async function getMeController(req, res) {
     const user = await userModel.findById(req.user.id)
 
-
+    if (!user) {
+        return res.status(401).json({
+            message: "User no longer exists"
+        })
+    }
 
     res.status(200).json({
         message: "User detail fetched Successfully",

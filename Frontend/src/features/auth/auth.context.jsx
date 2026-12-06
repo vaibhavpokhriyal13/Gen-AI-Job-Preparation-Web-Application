@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect } from "react";
+import { getMe } from "./services/auth.api.js"
 
 export const AuthContext = createContext()
 export const AuthProvider = ({ children }) => {
@@ -26,6 +27,27 @@ export const AuthProvider = ({ children }) => {
             localStorage.removeItem("auth_user")
         }
     }, [user])
+
+    // Verify the session once for the whole app (previously every useAuth() call re-ran this).
+    // A 401 means the cached user is stale: clear it so Protected sends them to /login.
+    useEffect(() => {
+        let cancelled = false
+        const verifySession = async () => {
+            try {
+                const data = await getMe()
+                if (!cancelled && data?.user) setUser(data.user)
+            } catch (err) {
+                if (!cancelled && err.response?.status === 401) {
+                    setUser(null)
+                    localStorage.removeItem("auth_token")
+                }
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        }
+        verifySession()
+        return () => { cancelled = true }
+    }, [])
 
     return (
         <AuthContext.Provider value={{ user, setUser, loading, setLoading }}>

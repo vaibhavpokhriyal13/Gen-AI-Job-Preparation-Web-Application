@@ -52,6 +52,17 @@ async function generateInterviewReportController(req, res) {
 
         const { selfDescription = "", jobDescription = "" } = req.body;
 
+        if (typeof jobDescription !== "string" || !jobDescription.trim()) {
+            return res.status(400).json({ message: "Please paste the job description to continue." });
+        }
+        if (!resumeContent && !(typeof selfDescription === "string" && selfDescription.trim())) {
+            return res.status(400).json({
+                message: req.file
+                    ? "We couldn't read any text from that PDF. Try another file or add a self-description."
+                    : "Please provide either a resume or a self-description to continue."
+            });
+        }
+
         // 2. Call the AI service
         const interviewReportByAi = await generateInterviewReport({
             resume: resumeContent,
@@ -154,7 +165,7 @@ async function generateResumePdfController(req, res) {
     try {
         const { interviewReportId } = req.params
 
-        const interviewReport = await interviewReportModel.findById(interviewReportId)
+        const interviewReport = await interviewReportModel.findOne({ _id: interviewReportId, user: req.user.id })
 
         if (!interviewReport) {
             return res.status(404).json({
@@ -220,7 +231,7 @@ async function deleteInterviewReportController(req, res) {
 async function evaluateAnswerController(req, res) {
     try {
         const { question, intention, modelAnswer, candidateAnswer } = req.body;
-        if (!question || !candidateAnswer || !candidateAnswer.trim()) {
+        if (typeof question !== "string" || !question.trim() || typeof candidateAnswer !== "string" || !candidateAnswer.trim()) {
             return res.status(400).json({
                 message: "Both the question and your practice answer are required for evaluation."
             });
@@ -300,7 +311,22 @@ async function getElevatorPitchController(req, res) {
 async function liveInterviewTurnController(req, res) {
     try {
         const { interviewId } = req.params;
-        const { history = [], candidateReply = "", turnNumber = 1, maxTurns = 4 } = req.body;
+        const { history: rawHistory = [], candidateReply: rawReply = "", turnNumber: rawTurn = 1, maxTurns: rawMax = 4 } = req.body;
+
+        // Clamp client-supplied values so a request can't run an unbounded interview or prompt
+        const maxTurns = Math.min(Math.max(parseInt(rawMax, 10) || 4, 1), 8);
+        // turnNumber === maxTurns + 1 is the verdict turn (see conductLiveInterviewTurn)
+        const turnNumber = Math.min(Math.max(parseInt(rawTurn, 10) || 1, 1), maxTurns + 1);
+        const candidateReply = String(rawReply || "").slice(0, 5000);
+        const history = (Array.isArray(rawHistory) ? rawHistory : [])
+            .slice(-20)
+            .filter((m) => m && typeof m.text === "string")
+            .map((m) => ({ role: m.role === "ai" ? "ai" : "user", text: m.text.slice(0, 5000) }));
+        // The client sends the latest reply both in history and as candidateReply; keep it only once
+        const last = history[history.length - 1];
+        if (last && last.role === "user" && last.text.trim() === candidateReply.trim()) {
+            history.pop();
+        }
 
         const report = await interviewReportModel.findOne({ _id: interviewId, user: req.user.id });
         if (!report) {
