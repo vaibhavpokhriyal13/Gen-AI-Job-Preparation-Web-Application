@@ -80,7 +80,7 @@ const Applications = () => {
             <main>
                 <section className="wall" style={{ paddingBottom: 28 }}>
                     <h1 className="title">Where you’ve applied</h1>
-                    <p className="lead">{plans?.length ? `${count(active, "application")} in progress. Open one to change its status or add a note.` : "Every job you prepare for is listed here."}</p>
+                    <p className="lead lead--wide">{plans?.length ? `${count(active, "application")} in progress. Open one to change its status or add a note.` : "Every job you prepare for is listed here."}</p>
                 </section>
                 <section className="floor floor--grow">
                     {error ? <p className="error" role="alert">{error}</p>

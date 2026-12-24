@@ -50,9 +50,13 @@ const Desk = ({ item, kind, index, attempts, onAttempt, planId }) => {
         <article className="sheet">
             <h2 className="title title--small">{item.question}</h2>
             {canSpeak && <button type="button" className="link" onClick={() => speak(item.question)}>Hear the question</button>}
-            <h3>Why they ask</h3><p>{item.intention}</p>
-            <h3>How to answer</h3><p style={{ maxWidth: "44em" }}>{item.answer}</p>
-            <form onSubmit={check} style={{ marginTop: 28 }}>
+            <div className="work">
+            <div>
+                <h3>Why they ask</h3><p>{item.intention}</p>
+                <h3>How to answer</h3><p style={{ maxWidth: "44em" }}>{item.answer}</p>
+            </div>
+            <div>
+            <form onSubmit={check}>
                 <label className="head" htmlFor="practice">Practice your answer</label>
                 <textarea className="input" id="practice" rows="5" maxLength="5000" value={text} readOnly={busy} onChange={(e) => { setText(e.target.value); setError("") }} placeholder="Say it in your own words…" style={{ margin: "8px 0 12px", fontSize: 17 }} />
                 <div className="row" style={{ gap: "10px 12px" }}>
@@ -63,6 +67,8 @@ const Desk = ({ item, kind, index, attempts, onAttempt, planId }) => {
             </form>
             {last && <Feedback key={last._id} evaluation={last.evaluation} />}
             {attempts.length > 1 && <p className="soft" style={{ marginTop: 12 }}>Your scores so far: {attempts.map((a) => a.score).join(", ")}</p>}
+            </div>
+            </div>
         </article>
     )
 }
@@ -81,10 +87,10 @@ const QuestionsTab = () => {
 
     return (
         <>
-            <div className="wall split">
-                <div className="words" style={{ flexBasis: 340, paddingBottom: 28 }}>
+            <div className="wall wall--slim split">
+                <div className="words row" style={{ flexBasis: 340, gap: "16px 32px" }}>
                     <h1 className="title">What they may ask</h1>
-                    <div className="toggle" role="group" aria-label="Question type" style={{ marginTop: 24 }}>
+                    <div className="toggle" role="group" aria-label="Question type">
                         <button type="button" aria-pressed={kind === "technical"} onClick={() => show("technical")}>Technical</button>
                         <button type="button" aria-pressed={kind === "behavioral"} onClick={() => show("behavioral")}>Behavioral</button>
                     </div>

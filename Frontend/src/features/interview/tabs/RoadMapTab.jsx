@@ -69,7 +69,7 @@ const RoadMapTab = () => {
                         <label key={k} className="check" style={{ minHeight: 52, padding: "6px 0", fontSize: 17 }}><input type="checkbox" checked={isDone(day, k)} onChange={() => tick(k)} /><span style={isDone(day, k) ? { textDecoration: "line-through", textDecorationColor: "var(--line)" } : undefined}>{t}</span></label>))}</div>
                 </div>}
                 <p className="error" role="alert" style={{ marginTop: error ? 16 : 0 }}>{error}</p>
-                <form className="row" onSubmit={refit} style={{ marginTop: 24, alignItems: "flex-end", gap: "12px 16px" }}>
+                <form className="row refit" onSubmit={refit} style={{ marginTop: 24, alignItems: "flex-end", gap: "12px 16px" }}>
                     <label className="field">Interview date<input className="input" type="date" min={todayInput()} value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setError("") }} /></label>
                     <button className="btn btn--line" aria-busy={busy} style={{ minHeight: 50 }}>{busy ? "Writing your new plan…" : "Fit the plan to this date"}</button>
                     <span className="soft" style={{ paddingBottom: 12 }}>Up to 14 days.</span>

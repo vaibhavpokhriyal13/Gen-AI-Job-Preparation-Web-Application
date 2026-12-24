@@ -108,7 +108,7 @@ export const ResumeOnWall = ({ slots }) => {
             {shown.map((s, k) => (
                 <g key={s.skill}>
                     <rect x="144" y={170 + k * step} width="152" height={step - 8} rx="5" fill={s.added ? "#e4dafa" : "none"} stroke="#5b3fa8" strokeWidth="2" strokeDasharray={s.added ? undefined : "5 5"} />
-                    <text x="154" y={170 + k * step + (step - 8) / 2 + 5} fontSize="14" fontWeight="600" fill="#3f2a7d">{s.skill.length > 18 ? `${s.skill.slice(0, 17)}…` : s.skill}</text>
+                    <text x="154" y={170 + k * step + (step - 8) / 2 + 5} fontSize="16.5" fontWeight="600" fill="#3f2a7d">{s.skill.length > 15 ? `${s.skill.slice(0, 14)}…` : s.skill}</text>
                 </g>
             ))}
         </svg>

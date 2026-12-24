@@ -156,9 +156,9 @@ const Verdict = ({ report, session, onAgain }) => {
                 </div>
                 <InterviewRoom them you />
             </section>
-            <section className="floor" style={{ paddingTop: 56 }}>
-                <div className="row"><button type="button" className="btn btn--main" onClick={onAgain}>Interview me again</button><Link className="btn btn--line" to="questions">Practice single questions</Link></div>
-                <details style={{ marginTop: 20 }}><summary className="link" style={{ display: "inline-flex", alignItems: "center" }}>Read the whole conversation</summary><Transcript messages={session.messages} /></details>
+            <section className="floor row after">
+                <button type="button" className="btn btn--main" onClick={onAgain}>Interview me again</button><Link className="btn btn--line" to="questions">Practice single questions</Link>
+                <details><summary className="link" style={{ display: "inline-flex", alignItems: "center" }}>Read the whole conversation</summary><Transcript messages={session.messages} /></details>
             </section>
         </>
     )

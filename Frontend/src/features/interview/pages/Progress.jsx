@@ -18,11 +18,12 @@ const Progress = () => {
         <>
             <Header />
             <main>
-                <section className="wall" style={{ paddingBottom: 32 }}>
-                    <h1 className="title">How practice is going</h1>
+                <section className="wall split" style={{ paddingBottom: 24, rowGap: 16 }}>
+                    <div className="words" style={{ flexBasis: 380, paddingBottom: 12 }}><h1 className="title">How practice is going</h1>
                     {data && !empty && <p className="lead">{data.totalAnswers ? `Your answers average ${data.averageScore} out of 10 over ${count(data.totalAnswers, "try", "tries")}.` : "Practice a few single questions to see which skills need work."}{data.due.length ? ` ${count(data.due.length, "question is", "questions are")} worth another try.` : ""}</p>}
+                    {empty && <><p className="lead">Answer a question or finish a live interview, and your scores will show up here.</p><Link className="btn btn--main" to="/" style={{ marginTop: 24 }}>Choose a plan</Link></>}</div>
                     {data?.answers.length > 0 && (
-                        <figure style={{ marginTop: 32 }}>
+                        <figure className="scoreboard">
                             <figcaption className="strong" style={{ marginBottom: 12 }}>Score for each answer, out of 10{data.totalAnswers > data.answers.length ? `, last ${data.answers.length}` : ""}</figcaption>
                             <div className="chart" role="list">
                                 {data.answers.map((a, k) => (
@@ -35,7 +36,6 @@ const Progress = () => {
                             <div className="row small soft" aria-hidden="true" style={{ justifyContent: "space-between", marginTop: 6 }}><span>{showDate(data.answers[0].at)}</span>{data.answers.length > 8 && <span>{showDate(data.answers.at(-1).at)}</span>}</div>
                         </figure>
                     )}
-                    {empty && <><p className="lead">Answer a question or finish a live interview, and your scores will show up here.</p><Link className="btn btn--main" to="/" style={{ marginTop: 24 }}>Choose a plan</Link></>}
                 </section>
                 <section className="floor floor--grow">
                     {error ? <p className="error" role="alert">{error}</p> : !data ? <Waking /> : !empty && (
