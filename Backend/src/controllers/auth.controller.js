@@ -1,37 +1,21 @@
 const userModel = require("../models/user.model")
+const crypto = require("crypto")
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
 const tokenBlacklistModel = require("../models/blacklist.model")
-
-const getCookieOptions = (req) => {
-    // Primary: trust NODE_ENV. Secondary: detect if request comes from a known prod origin.
-    const isProduction = process.env.NODE_ENV === "production" ||
-        (req.get("origin") && (
-            req.get("origin").includes("vercel.app") ||
-            req.get("origin").includes("onrender.com") ||
-            req.get("origin").includes("netlify.app")
-        ));
-    return {
-        httpOnly: true,
-        secure: isProduction,           // must be true for SameSite=None
-        sameSite: isProduction ? "none" : "lax",  // none = allow cross-origin cookies
-        maxAge: 24 * 60 * 60 * 1000 // 1 day, same as the JWT expiry
-    };
-};
+const { isEmailReady, sendPasswordResetEmail } = require("../services/email.service")
+const { isProduction, siteUrl } = require("../config/site")
 
 const getClearCookieOptions = (req) => {
-    const isProduction = process.env.NODE_ENV === "production" ||
-        (req.get("origin") && (
-            req.get("origin").includes("vercel.app") ||
-            req.get("origin").includes("onrender.com") ||
-            req.get("origin").includes("netlify.app")
-        ));
-    return {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? "none" : "lax"
-    };
-};
+    // The live website is on another address, which browsers only allow with these two settings
+    const crossSite = isProduction() || (req.get("origin") || "").startsWith("https://")
+    return { httpOnly: true, secure: crossSite, sameSite: crossSite ? "none" : "lax" }
+}
+
+const getCookieOptions = (req) => ({
+    ...getClearCookieOptions(req),
+    maxAge: 24 * 60 * 60 * 1000 // 1 day, same as the JWT expiry
+})
 
 /**
  * @route POST /api/auth/register
@@ -197,7 +181,68 @@ async function getMeController(req, res) {
 }
 
 
+const RESET_MINUTES = 30
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex")
+
+/**
+ * @name forgotPasswordController
+ * @description email a one-time link for choosing a new password
+ * @access public
+ */
+async function forgotPasswordController(req, res) {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : ""
+    if (!email) return res.status(400).json({ message: "Enter your email address." })
+    if (!isEmailReady() && isProduction()) {
+        console.error("Password reset needs BREVO_API_KEY and EMAIL_FROM")
+        return res.status(503).json({ message: "Password reset emails aren’t available right now." })
+    }
+
+    // Same answer whether or not the account exists, so nobody can test who has one.
+    // The work happens after the answer, so the response time gives nothing away either.
+    res.json({ message: "If that email has an account, a reset link is on its way." })
+    try {
+        const user = await userModel.findOne({ email })
+        if (!user) return
+        const token = crypto.randomBytes(32).toString("hex")
+        user.resetTokenHash = hashToken(token)
+        user.resetTokenExpires = new Date(Date.now() + RESET_MINUTES * 60 * 1000)
+        await user.save()
+        // The address comes from settings, never from the request, so a link can't point elsewhere
+        await sendPasswordResetEmail({ to: user.email, username: user.username, link: `${siteUrl()}/reset-password#${token}` })
+    } catch (error) {
+        console.error("Could not send password reset email:", error.message)
+    }
+}
+
+/**
+ * @name resetPasswordController
+ * @description set a new password with the emailed token, and end every earlier session
+ * @access public
+ */
+async function resetPasswordController(req, res) {
+    const { token, password } = req.body
+    if (typeof password !== "string" || password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" })
+    }
+    const valid = typeof token === "string" && /^[a-f0-9]{64}$/.test(token)
+    // Clearing the token in the same step means a link can only ever work once
+    const user = valid && await userModel.findOneAndUpdate(
+        { resetTokenHash: hashToken(token), resetTokenExpires: { $gt: new Date() } },
+        {
+            password: await bcrypt.hash(password, 10),
+            resetTokenHash: "",
+            resetTokenExpires: null,
+            // Login tokens only store whole seconds
+            passwordChangedAt: new Date(Math.floor(Date.now() / 1000) * 1000)
+        }
+    )
+    if (!user) return res.status(400).json({ message: "This link has expired or was already used. Ask for a new one." })
+    res.json({ message: "Your password is changed. You can sign in now." })
+}
+
 module.exports = {
+    forgotPasswordController,
+    resetPasswordController,
     registerUserController,
     loginUserController,
     logoutUserController,

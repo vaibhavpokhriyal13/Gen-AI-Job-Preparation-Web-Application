@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+
+export const canDictate = Boolean(Recognition)
+export const canSpeak = "speechSynthesis" in window
+
+export const stopSpeaking = () => window.speechSynthesis?.cancel()
+
+export function speak(text) {
+    if (!canSpeak || !text) return
+    stopSpeaking()
+    const words = new SpeechSynthesisUtterance(text)
+    words.rate = 0.95
+    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith("en") && /Natural|Google|Samantha|Daniel/.test(v.name))
+    if (voice) words.voice = voice
+    window.speechSynthesis.speak(words)
+}
+
+const PROBLEMS = {
+    "not-allowed": "Allow the microphone in your browser, or type your answer.",
+    "service-not-allowed": "Allow the microphone in your browser, or type your answer.",
+    "audio-capture": "We can’t find a microphone. You can type your answer.",
+    network: "Speech needs an internet connection. You can type your answer.",
+    "no-speech": "We didn’t hear anything. Try again, or type your answer."
+}
+
+/** Speech to text that adds to whatever is already written. */
+export function useDictation(text, setText) {
+    const [listening, setListening] = useState(false)
+    const [problem, setProblem] = useState("")
+    const active = useRef(null)
+
+    const stop = useCallback(() => {
+        const recognition = active.current
+        active.current = null
+        setListening(false)
+        if (recognition) {
+            recognition.onresult = null
+            recognition.stop()
+        }
+    }, [])
+
+    useEffect(() => () => {
+        if (active.current) {
+            active.current.onresult = null
+            active.current.onend = null
+            active.current.abort()
+        }
+    }, [])
+
+    const toggle = () => {
+        if (listening) return stop()
+        stopSpeaking()
+        setProblem("")
+        const before = text.trim() ? `${text.trim()} ` : ""
+        const recognition = new Recognition()
+        recognition.continuous = true
+        recognition.interimResults = true
+        recognition.lang = "en-US"
+        recognition.onresult = (event) => {
+            const heard = Array.from(event.results, (r) => r[0].transcript).join(" ")
+            setText((before + heard).replace(/\s+/g, " "))
+        }
+        recognition.onerror = (event) => { if (event.error !== "aborted") setProblem(PROBLEMS[event.error] || "Speech stopped working. You can type your answer.") }
+        recognition.onend = () => { if (active.current === recognition) { active.current = null; setListening(false) } }
+        active.current = recognition
+        try {
+            recognition.start()
+            setListening(true)
+        } catch {
+            active.current = null
+            setProblem("Speech stopped working. You can type your answer.")
+        }
+    }
+
+    return { listening, problem, toggle, stop }
+}

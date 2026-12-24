@@ -1,75 +1,11 @@
-import axios from "axios";
+import api from "../../../ui/api"
 
+const data = (response) => response.data
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-const api = axios.create({
-    baseURL: API_URL,
-    withCredentials: true
-})
-
-// Attach JWT from localStorage as Authorization header on every request.
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem("auth_token")
-    if (token) {
-        config.headers["Authorization"] = `Bearer ${token}`
-    }
-    return config
-})
-
-
-export async function register({ username, email, password }) {
-
-    try {
-        const response = await api.post('/api/auth/register', {
-            username, email, password
-        }, )
-
-        return response.data
-    } catch (err) {
-        console.log(err)
-        throw err
-    }
-
-
-}
-
-export async function login({ email, password }) {
-
-    try {
-        const response = await api.post('/api/auth/login', {
-            email, password
-        },)
-
-        return response.data
-    } catch (err) {
-        console.log(err)
-        throw err
-    }
-
-
-}
-
-
-export async function logout() {
-
-    try {
-        const response = await api.get('/api/auth/logout', {
-        },)
-
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
-
-
-}
-
-
-// Errors propagate so the auth context can tell an expired session (401) from a network error
-export async function getMe() {
-    const response = await api.get('/api/auth/get-me')
-    return response.data
-
-
-}
+export const register = ({ username, email, password }) => api.post("/api/auth/register", { username, email, password }).then(data)
+export const login = ({ email, password }) => api.post("/api/auth/login", { email, password }).then(data)
+export const logout = () => api.get("/api/auth/logout").then(data)
+// Errors reach the auth context, so it can tell an expired session (401) from a network problem
+export const getMe = () => api.get("/api/auth/get-me").then(data)
+export const forgotPassword = (email) => api.post("/api/auth/forgot-password", { email }).then(data)
+export const resetPassword = (token, password) => api.post("/api/auth/reset-password", { token, password }).then(data)

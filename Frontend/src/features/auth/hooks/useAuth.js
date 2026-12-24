@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { AuthContext } from "../auth.context";
+import { AuthContext } from "../AuthContext";
 import { login, register, logout } from "../services/auth.api.js"
 
 
@@ -41,10 +41,10 @@ export const useAuth = () => {
     const handleLogout = async () => {
         try {
             await logout()
-            setUser(null)
-        } catch (err) {
-            setUser(null)
+        } catch {
+            // Signed out on this device even if the server can't be reached
         } finally {
+            setUser(null)
             localStorage.removeItem("auth_token")
         }
     }

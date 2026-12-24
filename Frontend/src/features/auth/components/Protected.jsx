@@ -1,16 +1,11 @@
-import { Navigate } from "react-router";
-import { useAuth } from "../hooks/useAuth";
+import { Navigate, Outlet } from "react-router"
+import { useAuth } from "../hooks/useAuth"
+import Waking from "../../../ui/Waking"
 
-const Protected = ({ children }) => {
+const Protected = () => {
     const { loading, user } = useAuth()
-
-    if (loading) {
-        return (<main className="route-loading" role="status">Loading&hellip;</main>)
-    }
-    if (!user) {
-        return <Navigate to="/login" replace />
-    }
-    return children
+    if (loading) return <main className="center"><Waking /></main>
+    return user ? <Outlet /> : <Navigate to="/login" replace />
 }
 
 export default Protected

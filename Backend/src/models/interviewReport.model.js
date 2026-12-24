@@ -47,6 +47,11 @@ const technicalQuestionSchema=new mongoose.Schema({
     answer:{
          type:String,
         required:[true,"Answer is required"]
+    },
+    // Short topic such as "GraphQL", used to find weak skills
+    skill:{
+        type:String,
+        default:""
     }
 },{
     _id:false,
@@ -65,6 +70,11 @@ const behavioralQuestionSchema=new mongoose.Schema({
     answer:{
          type:String,
         required:[true,"Answer is required"]
+    },
+    // Short topic such as "GraphQL", used to find weak skills
+    skill:{
+        type:String,
+        default:""
     }
 },{
     _id:false,
@@ -82,6 +92,10 @@ const skillGapSchema=new mongoose.Schema({
         required:[true,"Severity is required"]
     },
     bulletFix:{
+        type:String,
+        default:""
+    },
+    advice:{
         type:String,
         default:""
     }
@@ -138,9 +152,61 @@ const interviewReportSchema=new mongoose.Schema({
         coreProof: String,
         closer: String,
         keyKeywords: [String],
+        check: String,
         estimatedSeconds: Number
     },
     preparationPlan:[preparationPlanSchema],
+    // What the job asks for, and how each part of the score was counted
+    requirements:[{
+        _id:false,
+        skill:String,
+        aliases:[String],
+        importance:{ type:String, enum:["must","nice"] }
+    }],
+    scoreParts:[{
+        _id:false,
+        key:String,
+        label:String,
+        found:Number,
+        total:Number,
+        points:Number,
+        max:Number,
+        detail:String
+    }],
+    // Same job description → same requirements → same score
+    jobHash:{
+        type:String,
+        default:""
+    },
+    interviewDate:{
+        type:Date,
+        default:null
+    },
+    // Finished road map tasks as "day-task", for example "2-0"
+    doneTasks:{
+        type:[String],
+        default:[]
+    },
+    // Missing skills the person says they have now added to their resume
+    addedSkills:{
+        type:[String],
+        default:[]
+    },
+    resumeDraft:{
+        type:mongoose.Schema.Types.Mixed,
+        default:null
+    },
+    coverLetter:{
+        text:{ type:String, default:"" },
+        check:{ type:String, default:"" }
+    },
+    application:{
+        status:{ type:String, enum:["saved","applied","interview","offer","closed"], default:"saved" },
+        company:{ type:String, default:"" },
+        appliedOn:{ type:Date, default:null },
+        followUpOn:{ type:Date, default:null },
+        notes:{ type:String, default:"" }
+    },
     user:{
         type:mongoose.Schema.Types.ObjectId,
         ref:"users"

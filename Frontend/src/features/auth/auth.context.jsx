@@ -1,7 +1,7 @@
-import { createContext, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { AuthContext } from "./AuthContext.js"
 import { getMe } from "./services/auth.api.js"
 
-export const AuthContext = createContext()
 export const AuthProvider = ({ children }) => {
 
     // Hydrate from localStorage immediately so Protected doesn't redirect on refresh
@@ -47,6 +47,16 @@ export const AuthProvider = ({ children }) => {
         }
         verifySession()
         return () => { cancelled = true }
+    }, [])
+
+    // A session can also end while the app is open
+    useEffect(() => {
+        const signOut = () => {
+            setUser(null)
+            localStorage.removeItem("auth_token")
+        }
+        window.addEventListener("signed-out", signOut)
+        return () => window.removeEventListener("signed-out", signOut)
     }, [])
 
     return (

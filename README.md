@@ -2,37 +2,32 @@
 
 ### **AI-Powered Job Interview Preparation Platform**
 
-🔗 **Live Frontend URL**: [gen-ai-job-preparation-web-applic-eta.vercel.app](https://gen-ai-job-preparation-web-applicat-eta.vercel.app)
+🔗 **Live Frontend URL**: [gen-ai-job-preparation-web-applicat-eta.vercel.app](https://gen-ai-job-preparation-web-applicat-eta.vercel.app)
 
 🔗 **Backend Service URL**: [gen-ai-job-preparation-web-application-5rhs.onrender.com](https://gen-ai-job-preparation-web-application-5rhs.onrender.com)
 
 
-PrepAi is a premium, modern SaaS web application designed to help job candidates prepare for technical and behavioral interviews. By analyzing a target job description alongside a candidate's resume (PDF) or self-description, PrepAi generates a custom preparation strategy, curated interview questions, a skill gap analysis, and a structured 7-day study roadmap.
+PrepAi helps you prepare for a job interview. Add a job description and your resume, and it makes a plan for that job: likely questions, a live practice interview, a match score, a one-minute pitch, a day-by-day road map, a tailored resume and a cover letter.
 
 ---
 
-## ✨ Key Features
+## ✨ Features
 
-### 🔐 Interactive Authentication UI
-* **Desktop Split-Screen Layout**: 50/50 division featuring a form panel on the left and a floating vector SVG dashboard mock-up on the right (hidden on mobile).
-* **Password Utility Toggles**: Built-in triggers to easily show or hide passwords during entry.
-* **Real-time Password Strength Meter**: Interactive, color-coded score indicator bar assessing password complexity dynamically.
+* **Live interview**: choose the kind, difficulty and length. Each question follows from your last answer, and you get scored feedback at the end. An interview continues after a page reload.
+* **Questions**: technical and behavioral questions with coaching, scored practice answers and your earlier scores.
+* **Resume match**: the score is counted in plain code, not guessed by AI, so the same resume always gets the same score for a job. The page shows how it was counted.
+* **Honest resume**: the AI may only reorder and reword your own facts. Numbers and skills your resume doesn't mention are left out or marked for you to check, and the PDF is locked until every marked line is settled.
+* **Cover letter and pitch**: written from your own details, with a warning if a number isn't in your resume.
+* **Road map**: 1 to 14 days, fitted to your interview date.
+* **Applications**: status, company, dates and notes for every job.
+* **Progress**: scores over time, weakest skills, and questions worth trying again.
+* **Accounts**: sign in, reset a forgotten password by email, and keep one resume for many jobs.
 
-### 🧠 AI Strategy & Question Generator
-* **Job Matching**: Instant percentage calculation of how well your profile aligns with target job listings.
-* **Interactive SVG Circular Progress**: Visual circular ring that dynamically animates from 0% on mount to your score.
-* **Curated Question Banks**: Separated accordions for role-specific Technical Questions and STAR-method Behavioral Questions, including interviewer intentions and recommended sample answers.
-* **7-Day Roadmap**: A comprehensive day-by-day checklist designed to cover target domain skills.
-
-### 📄 Professional Resume PDF Export
-* **One-Click Export**: Converts your interview plan parameters into a professionally styled, printable resume PDF.
-* **Asynchronous PDF Renderer**: Built with step-by-step progress loaders, preventing Render server timeout issues.
-
-### 🛡️ Production-Grade Security
-* **Input Validation Filters**: Smart validation checks prevent keyboard mashing, blank spaces, or gibberish input, responding with context-aware API alerts.
-* **NoSQL Injection Blockers**: Sanitizes query, body, and parameter keys recursively to delete unauthorized operators.
-* **Helmet Secure Headers**: Implements XSS protection, MIME-sniffing blocks, and clickjacking preventions.
-* **Express Rate Limiting**: Global request limiting (150 requests per 15 mins) and strict auth endpoint limiters (30 requests per 15 mins) protect backend database nodes from DDoS scripts.
+### Security
+* Every plan, answer and interview can only be opened by its owner.
+* Reset links work once, for 30 minutes, and sign out every other device.
+* Only the PrepAi website may call the backend from a browser. The address is in `Backend/src/config/site.js`.
+* Rate limits, input checks, NoSQL operator removal and Helmet headers.
 
 ---
 
@@ -47,7 +42,7 @@ PrepAi is a premium, modern SaaS web application designed to help job candidates
 ### **Backend**
 * **Node.js** & **Express** (REST API architecture)
 * **MongoDB** & **Mongoose** (Database modeling)
-* **Google GenAI SDK** (Gemini 3 Flash models)
+* **Google GenAI SDK** (Gemini Flash models)
 * **Puppeteer** (Chromium headless PDF renderer)
 
 ---
@@ -55,7 +50,7 @@ PrepAi is a premium, modern SaaS web application designed to help job candidates
 ## 🚀 Setup & Installation
 
 ### **Prerequisites**
-* [Node.js](https://nodejs.org/) (v18 or higher)
+* [Node.js](https://nodejs.org/) (v20.19 or higher)
 * [MongoDB](https://www.mongodb.com/) (Local server or MongoDB Atlas cluster)
 
 ---
@@ -77,14 +72,16 @@ cd Gen-AI-Job-Preparation-Web-Application
    ```bash
    npm install
    ```
-3. Create a `.env` configuration file:
-   ```env
-   PORT=5000
-   MONGO_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/prepai
-   JWT_SECRET=your_jwt_signing_key_secret
-   GOOGLE_GENAI_API_KEY=your_gemini_api_key
-   FRONTEND_URL=http://localhost:5173
-   ```
+3. Copy `.env.example` to `.env` and fill it in:
+
+   | Name | What it is |
+   |---|---|
+   | `MONGO_URI` | MongoDB connection string |
+   | `JWT_SECRET` | A long random text that signs sessions |
+   | `GOOGLE_GENAI_API_KEY` | Gemini API key |
+   | `CLIENT_URL` | Address of the website, such as `http://localhost:5173` |
+   | `BREVO_API_KEY` | Sends password reset emails. Without it, the link is printed in the backend log while developing |
+   | `EMAIL_FROM` | A sender address you have verified in Brevo |
 4. Start the development server:
    ```bash
    npm run dev
@@ -103,12 +100,24 @@ cd Gen-AI-Job-Preparation-Web-Application
    ```
 3. Create a `.env` configuration file:
    ```env
-   VITE_API_URL=http://localhost:5000
+   VITE_API_URL=http://localhost:3000
    ```
 4. Run locally:
    ```bash
    npm run dev
    ```
+
+---
+
+## 🧪 Tests
+
+From `Backend`:
+
+```bash
+npm test          # uses a temporary database and a stand-in for the AI
+npm run test:email -- you@example.com  # sends one real email to check the Brevo setup
+npm run dev:fake  # the same setup as a running backend, for trying the website for free
+```
 
 ---
 
@@ -121,19 +130,20 @@ cd Gen-AI-Job-Preparation-Web-Application
 │   │   ├── middlewares/      # JWT protection, file-upload & sanitizers
 │   │   ├── models/           # Mongoose Database Schemas
 │   │   ├── routes/           # Router endpoints (Auth, Interview)
-│   │   ├── services/         # Gemini AI & Puppeteer PDF compilation
+│   │   ├── services/         # AI, score, resume checks, email, PDF
 │   │   └── app.js            # Express server initialization
+│   ├── test/                 # Automatic tests and the practice backend
 │   └── package.json
 │
 ├── Frontend/
 │   ├── public/               # Favicon & assets
 │   ├── src/
 │   │   ├── features/
-│   │   │   ├── auth/         # Login, Register pages, contexts, hooks & styles
-│   │   │   └── interview/    # Home Dashboard, Workspace layout, API adapters & styles
-│   │   ├── components/       # Shared UI components
-│   │   ├── main.jsx          # Entry point
-│   │   └── index.html        # Root index template
+│   │   │   ├── auth/         # Sign in, create account, forgotten password
+│   │   │   └── interview/    # New plan, applications, progress, and one file per plan tab
+│   │   ├── ui/               # Artwork, header, speech, API client
+│   │   ├── style.scss        # The whole design system
+│   │   └── main.jsx          # Entry point
 │   └── package.json
 ```
 
@@ -141,8 +151,8 @@ cd Gen-AI-Job-Preparation-Web-Application
 
 ## ⚡ Render Free Tier Warm-up Note
 This project is built to handle Render's free tier limitations gracefully:
-* **Boot spin-up notice**: The client app automatically triggers server waking on mount. If the server is in sleep mode, a friendly wake-up banner guides the user through the 40-50 second boot time.
-* **Keep-Alive Recommendation**: Configure a free cron checker at [cron-job.org](https://cron-job.org/) pointing to `https://your-backend.onrender.com/api/auth/me` every 14 minutes to bypass sleep modes and keep loading speeds instant!
+* **Waking up**: if the server is asleep, the website says so while it waits.
+* **Keep-Alive Recommendation**: Configure a free cron checker at [cron-job.org](https://cron-job.org/) pointing to `https://your-backend.onrender.com/api/auth/get-me` every 14 minutes to keep the server awake. Render gives a limited number of free hours each month, so check your usage.
 
 ---
 

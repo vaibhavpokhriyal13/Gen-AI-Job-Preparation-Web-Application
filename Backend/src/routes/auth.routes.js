@@ -36,4 +36,18 @@ authRouter.get("/logout",authController.logoutUserController)
 
 authRouter.get("/get-me",authMiddleware.authUser,authController.getMeController)
 
+/**
+ * @route POST /api/auth/forgot-password
+ * @description email a one-time password reset link
+ * @access Public
+ */
+authRouter.post("/forgot-password", authController.forgotPasswordController)
+
+/**
+ * @route POST /api/auth/reset-password
+ * @description choose a new password with the emailed token
+ * @access Public
+ */
+authRouter.post("/reset-password", authController.resetPasswordController)
+
 module.exports = authRouter
