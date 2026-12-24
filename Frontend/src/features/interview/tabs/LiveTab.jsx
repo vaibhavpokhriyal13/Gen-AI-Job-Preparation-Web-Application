@@ -119,8 +119,8 @@ const Talking = ({ session, hint, onReply }) => {
                 </section>
                 <InterviewRoom them={!mic.listening} you={mic.listening} />
             </div>
-            <div className="floor" style={{ paddingTop: 48 }}>
-                <form className="sheet" onSubmit={send} style={{ paddingBlock: 20 }}>
+            <div className="floor reply">
+                <form className="sheet" onSubmit={send}>
                     <div className="row" style={{ justifyContent: "space-between", minHeight: 32 }}>
                         <label className="head" htmlFor="reply">Your answer</label>
                         <span className={problem ? "error row" : "soft strong row"} role={problem ? "alert" : "status"}>

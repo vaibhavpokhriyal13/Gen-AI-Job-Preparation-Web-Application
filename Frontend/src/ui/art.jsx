@@ -35,7 +35,7 @@ export const InterviewRoom = ({ them, you }) => {
     const label = them && you ? "Two armchairs with both lamps on." : you ? "Two armchairs. The light is on you." : "Two armchairs. The light is on the interviewer."
     const light = (on) => ({ opacity: on ? 0.17 : 0.03 })
     return (
-        <svg className="room" role="img" aria-label={label} viewBox="0 -46 460 408" style={{ marginBottom: -30 }}>
+        <svg className="room" role="img" aria-label={label} viewBox="0 -46 460 408" preserveAspectRatio="xMaxYMax meet" style={{ marginBottom: -30 }}>
             <rect x="180" y="52" width="100" height="128" rx="4" fill={DARK} /><rect x="188" y="60" width="84" height="112" fill="#33265c" /><circle cx="248" cy="88" r="13" fill="#f3e9ff" />
             <path d="M188 146c18-16 30-14 44-4s24 8 40-4v34h-84z" fill="#1d1638" /><path d="M230 60v112M188 112h84" stroke={DARK} strokeWidth="5" /><rect x="172" y="176" width="116" height="9" rx="3" fill="#1f4d40" />
             <path d="M230 268v62M206 330h48" stroke={DARK} strokeWidth="7" strokeLinecap="round" /><rect x="192" y="258" width="76" height="10" rx="5" fill="#2b6353" /><path d="M204 238h13l-2 20h-9zM243 238h13l-2 20h-9z" fill="#cfe6dc" opacity=".55" />
@@ -52,7 +52,7 @@ export const InterviewRoom = ({ them, you }) => {
 
 /** The lobby. The lamp turns on with the job description, and the door opens when the plan is ready. */
 export const Lobby = ({ lamp, open }) => (
-    <svg className="room" role="img" aria-label={`A waiting room. The lamp is ${lamp ? "on" : "off"} and the door is ${open ? "open" : "closed"}.`} viewBox="0 0 600 372">
+    <svg className="room" role="img" aria-label={`A waiting room. The lamp is ${lamp ? "on" : "off"} and the door is ${open ? "open" : "closed"}.`} viewBox="0 0 600 372" preserveAspectRatio="xMinYMax meet">
         <rect x="410" y="62" width="160" height="310" fill={DARK} /><rect x="422" y="74" width="136" height="298" fill="#1f4d40" /><path d="M440 94h100v112H440zM440 226h100v122H440z" fill="#1a4237" /><circle cx="436" cy="216" r="6" fill={LILAC} />
         <g className="fade" style={{ opacity: open ? 1 : 0 }}><rect x="422" y="74" width="136" height="298" fill={LIGHT} /><path d="M558 74l-62 22v276h62z" fill="#1f4d40" /><path d="M548 96l-42 14v98l42-6zM548 222l-42 6v124h42z" fill="#1a4237" /><circle cx="504" cy="222" r="5" fill={LILAC} /></g>
         <path className="fade" d="M78 88L8 372h282L162 88z" fill={LIGHT} style={{ opacity: lamp ? 0.16 : 0 }} />
@@ -65,7 +65,7 @@ export const Lobby = ({ lamp, open }) => (
 
 /** The dressing room door on the sign-in pages. */
 export const Door = ({ open, plate }) => (
-    <svg className="room" role="img" aria-label={`A dressing room door with a star. It is ${open ? "open" : "closed"}.`} viewBox="0 0 420 380">
+    <svg className="room" role="img" aria-label={`A dressing room door with a star. It is ${open ? "open" : "closed"}.`} viewBox="0 0 420 380" preserveAspectRatio="xMinYMax meet">
         <rect x="-2000" y="380" width="5000" height="1600" fill="#0b231c" />
         <path d="M196 22h28l16 26h-60z" fill={LILAC} /><path d="M186 48L70 380h280L234 48z" fill={LIGHT} opacity=".13" /><rect x="118" y="72" width="184" height="308" fill={DARK} /><rect x="130" y="84" width="160" height="296" fill="#1f4d40" /><rect x="148" y="212" width="124" height="146" fill="#1a4237" />
         <path d="M210 104l9.4 19.6 21.6 2.9-15.8 14.9 3.9 21.4-19.1-10.4-19.1 10.4 3.9-21.4-15.8-14.9 21.6-2.9z" fill={LILAC} /><circle cx="277" cy="232" r="6.5" fill={LILAC} />
@@ -80,7 +80,7 @@ export const CardBoard = ({ rows, current }) => {
     const size = Math.min(38, 250 / Math.max(...rows.map((r) => r.length), 1) - 12)
     const done = rows.flat().filter((c) => c.done).length
     return (
-        <svg className="room" role="img" aria-label={`The interviewer’s armchair beside ${rows.flat().length} question cards. ${done} practiced.`} viewBox="0 0 520 220">
+        <svg className="room" role="img" aria-label={`The interviewer’s armchair beside ${rows.flat().length} question cards. ${done} practiced.`} viewBox="0 0 520 220" preserveAspectRatio="xMaxYMax meet">
             <rect x="6" y="44" width="272" height="124" rx="6" fill={DARK} /><rect x="13" y="51" width="258" height="110" rx="2" fill="#1d4a3d" />
             {rows.map((row, r) => row.map((card, k) => {
                 const x = 24 + k * (size + 11), y = 62 + r * 50
@@ -102,7 +102,7 @@ export const ResumeOnWall = ({ slots }) => {
     const shown = slots.slice(0, 4)
     const step = shown.length > 3 ? 31 : 40
     return (
-        <svg className="room" role="img" aria-label={`Your resume on the wall with ${slots.filter((s) => s.added).length} of ${slots.length} missing skills added.`} viewBox="0 0 440 300">
+        <svg className="room" role="img" aria-label={`Your resume on the wall with ${slots.filter((s) => s.added).length} of ${slots.length} missing skills added.`} viewBox="0 0 440 300" preserveAspectRatio="xMaxYMax meet">
             <path d="M220 0v26" stroke={DARK} strokeWidth="5" /><path d="M202 24h36l26 34h-88z" fill={LILAC} /><path d="M184 58L70 300h300L256 58z" fill={LIGHT} opacity=".17" />
             <rect x="118" y="82" width="204" height="218" fill={DARK} /><rect x="126" y="90" width="188" height="210" fill="#f3f6ee" /><rect x="144" y="108" width="84" height="12" rx="3" fill="#113129" /><path d="M144 134h150M144 150h128" stroke="#b9c8bd" strokeWidth="6" strokeLinecap="round" />
             {shown.map((s, k) => (
@@ -116,7 +116,7 @@ export const ResumeOnWall = ({ slots }) => {
 }
 
 export const PitchChair = ({ lit }) => (
-    <svg className="room wide" role="img" aria-label={lit ? "Your armchair under a lit lamp." : "Your armchair. The lamp is off because time is up."} viewBox="0 0 240 350" style={{ flex: "1 1 200px", maxWidth: 300 }}>
+    <svg className="room wide" role="img" aria-label={lit ? "Your armchair under a lit lamp." : "Your armchair. The lamp is off because time is up."} viewBox="0 0 240 350" preserveAspectRatio="xMaxYMax meet" style={{ flex: "1 1 200px", maxWidth: 300 }}>
         <path d="M120 0v54" stroke={DARK} strokeWidth="5" /><path d="M104 52h32l24 32H80z" fill="#5f5485" /><path className="fade" d="M104 52h32l24 32H80z" fill={LILAC} style={{ opacity: lit ? 1 : 0 }} />
         <path className="fade" d="M94 84L6 350h228L146 84z" fill={LIGHT} style={{ opacity: lit ? 0.17 : 0.03 }} /><ellipse className="fade" cx="120" cy="354" rx="124" ry="13" fill={LIGHT} style={{ opacity: lit ? 0.17 : 0.03 }} />
         <Chair colors={CORAL} transform="translate(200 132) scale(-1 1)" style={{ opacity: lit ? 1 : 0.62 }} />
