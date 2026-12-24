@@ -112,18 +112,18 @@ const Home = () => {
                         </div>
                         <textarea ref={jobField} className="input" id="job" rows="7" maxLength={MAX_JOB} value={job} disabled={busy} onChange={(e) => { setJob(e.target.value); setError("") }} placeholder="Paste the full job description…" />
 
-                        <h2 className="head" style={{ marginTop: 24 }}>About you</h2>
-                        <p className="soft" style={{ marginBottom: 12 }}>Add your resume, write a few lines, or do both.</p>
+                        <div className="about"><h2 className="head">About you</h2>
+                        <p className="soft">Add your resume, write a few lines, or do both.</p></div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
                             <label className={`file ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) choose(e.dataTransfer.files?.[0]) }}>
                                 <input className="hide" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(e) => { choose(e.target.files[0]); e.target.value = "" }} />
                                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#5b3fa8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 14V3M6.5 7.5L11 3l4.5 4.5M3 14v5h16v-5" /></svg>
                                 <span className="strong wrap">{file?.name || saved?.fileName || "Upload your resume"}</span>
-                                <span className="small soft">{file || saved ? "Choose a different PDF" : "PDF, up to 3 MB. Best results."}</span>
+                                <span className="small soft">{file || saved ? "Choose a different PDF" : "PDF, up to 3 MB"}</span>
                             </label>
                             <div style={{ flex: "2 1 220px", minWidth: 0 }}>
                                 <label className="hide" htmlFor="about">A few lines about you</label>
-                                <textarea className="input" id="about" maxLength={MAX_JOB} value={about} disabled={busy} onChange={(e) => { setAbout(e.target.value); setError("") }} placeholder="Years of experience, main skills, recent work…" style={{ height: "100%", minHeight: 112, marginTop: 0 }} />
+                                <textarea className="input" id="about" maxLength={MAX_JOB} value={about} disabled={busy} onChange={(e) => { setAbout(e.target.value); setError("") }} placeholder="Years of experience, main skills, recent work…" style={{ height: "100%", minHeight: 96, marginTop: 0 }} />
                             </div>
                         </div>
                         {file
@@ -136,12 +136,14 @@ const Home = () => {
                                 <button type="button" className="link" onClick={forgetResume}>Forget this resume</button>
                             </div>}
 
-                        <label className="field" style={{ marginTop: 16 }}>Interview date <span className="soft" style={{ fontWeight: 400 }}>if you know it</span>
-                            <input className="input" type="date" min={todayInput()} value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} style={{ maxWidth: 220 }} />
+                        <div className="go">
+                        <label className="field">Interview date <span className="soft" style={{ fontWeight: 400 }}>(optional)</span>
+                            <input className="input" type="date" min={todayInput()} value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} />
                         </label>
 
-                        <p role={error ? "alert" : "status"} className={error ? "error" : "strong soft"} style={{ margin: "20px 0 10px" }}>{error || note}</p>
-                        <button className="btn btn--main btn--big" aria-busy={busy} style={{ width: "100%" }}>{ready ? "Walk in" : busy ? "Preparing…" : "Prepare my interview"}</button>
+                        <div><p role={error ? "alert" : "status"} className={error ? "error" : "strong soft"} style={{ marginBottom: 6 }}>{error || note}</p>
+                        <button className="btn btn--main btn--big" aria-busy={busy} style={{ width: "100%" }}>{ready ? "Walk in" : busy ? "Preparing…" : "Prepare my interview"}</button></div>
+                        </div>
                         {busy && <div className="bars" aria-hidden="true" style={{ marginTop: 12 }}>{STEPS.map((s, k) => <span key={s} className={ready || k < step ? "on" : ""} />)}</div>}
                     </form>
                 </div>
