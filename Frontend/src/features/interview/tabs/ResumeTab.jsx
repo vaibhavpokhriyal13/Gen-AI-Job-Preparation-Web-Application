@@ -71,13 +71,13 @@ const Editor = ({ id, title, draft: first, onSaved, onRewrite, rewriting, rewrit
     }
 
     return (
-        <>
-            <div className="row" style={{ marginBottom: 20, gap: "10px 16px" }}>
+        <div className="bench">
+            <div className="tools">
                 <button type="button" className="btn btn--main" aria-busy={busy} disabled={open > 0 || rewriting} onClick={download}>{busy ? "Making your PDF…" : "Download PDF"}</button>
                 <button type="button" className="btn btn--line" aria-busy={rewriting} disabled={rewriting} onClick={rewrite}>{rewriting ? "Writing…" : "Write it again"}</button>
                 <span role="status" className="soft">{open ? `${count(open, "line")} to check before you can download` : autosave.status}</span>
+                {(error || rewriteError) && <p className="error" role="alert">{error || rewriteError}</p>}
             </div>
-            {(error || rewriteError) && <p className="error" role="alert" style={{ marginBottom: 16 }}>{error || rewriteError}</p>}
             <fieldset className="sheet paper" disabled={rewriting}>
                 {draft.removed.length > 0 && <details className="note"><summary className="strong">We left out {count(draft.removed.length, "detail")} your resume doesn’t mention</summary><ul style={{ paddingLeft: 20, marginTop: 6 }}>{draft.removed.map((r) => <li key={r}>{r}</li>)}</ul></details>}
                 <section style={{ display: "grid", gap: 10 }}>
@@ -92,7 +92,7 @@ const Editor = ({ id, title, draft: first, onSaved, onRewrite, rewriting, rewrit
                 <Entries title="Education" items={draft.education} labels={{ title: "Degree", place: "School", dates: "Dates" }} onChange={(education) => set({ education })} />
                 {draft.extras.length > 0 && <section><h2>More</h2><Lines items={draft.extras} name="More" onChange={(extras) => set({ extras })} /></section>}
             </fieldset>
-        </>
+        </div>
     )
 }
 
@@ -121,12 +121,12 @@ const ResumeTab = () => {
 
     return (
         <>
-            <section className="wall" style={{ paddingBottom: 28 }}>
-                <h1 className="title">Your resume for this job</h1>
-                <p className="lead">{draft ? "Read every line before you send it. It should sound like you, and all of it should be true." : "We’ll put your most relevant work first and tidy the wording. We only use what you told us, and we’ll ask when a line needs checking."}</p>
+            <section className="wall wall--papers">
+                <div><h1 className="title">Your resume for this job</h1>
+                <p className="lead lead--wide">{draft ? "Read every line before you send it. It should sound like you, and all of it should be true." : "We’ll put your most relevant work first and tidy the wording. We only use what you told us, and we’ll ask when a line needs checking."}</p></div>
+                <PaperNav id={id} />
             </section>
             <section className="floor floor--grow">
-                <PaperNav id={id} />
                 {draft
                     ? <Editor key={version} id={id} title={report.title} draft={draft} onRewrite={write} rewriting={busy} rewriteError={error} onSaved={(resumeDraft, resumeChecks) => setPlan((plan) => ({ resumeChecks, report: { ...plan.report, resumeDraft } }))} />
                     : <div style={{ display: "grid", gap: 14, justifyItems: "start" }}>{error && <p className="error" role="alert">{error}</p>}<button type="button" className="btn btn--main btn--big" aria-busy={busy} disabled={busy} onClick={write}>{busy ? "Writing your resume…" : "Write my resume"}</button>{busy && <Waking>This can take half a minute.</Waking>}</div>}

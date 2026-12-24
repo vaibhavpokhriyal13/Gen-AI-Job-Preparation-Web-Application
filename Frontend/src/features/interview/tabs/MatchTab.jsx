@@ -39,12 +39,12 @@ const MatchTab = () => {
 
     return (
         <>
-            <div className="wall split">
+            <div className="wall wall--slim split">
                 <section className="words">
                     <h1 className="title">{heading}</h1>
-                    <p className="lead">{score}% match for {report.title}. {skillGaps.length ? `${count(skillGaps.length, "skill")} in the job description ${skillGaps.length === 1 ? "isn’t" : "aren’t"} in your details.` : "Every skill we found in the job description is in your details."}</p>
-                    {matchedSkills.length > 0 && <><h2 className="head" style={{ marginTop: 26 }}>Already there</h2><ul className="ticks">{matchedSkills.map((s) => <li key={s}><Tick size={16} />{s}</li>)}</ul></>}
-                    {scoreParts.length > 0 && <details style={{ marginTop: 18 }}><summary className="link" style={{ display: "inline-flex", alignItems: "center" }}>How we counted {score}%</summary>
+                    <p className="lead lead--wide">{score}% match for {report.title}. {skillGaps.length ? `${count(skillGaps.length, "skill")} in the job description ${skillGaps.length === 1 ? "isn’t" : "aren’t"} in your details.` : "Every skill we found in the job description is in your details."}</p>
+                    {matchedSkills.length > 0 && <div className="there"><h2 className="head">Already there</h2><ul className="ticks">{matchedSkills.map((s) => <li key={s}><Tick size={16} />{s}</li>)}</ul></div>}
+                    {scoreParts.length > 0 && <details className="count"><summary className="link" style={{ display: "inline-flex", alignItems: "center" }}>How we counted {score}%</summary>
                         <ul className="plain" style={{ padding: 0, maxWidth: 460 }}>{scoreParts.map((p) => <li key={p.key} className="row" style={{ justifyContent: "space-between", gap: "0 20px", padding: "7px 0" }}><span>{p.label} <span className="soft">({p.detail})</span></span><span className="strong">{p.points} of {p.max}</span></li>)}</ul>
                         <p className="soft small" style={{ maxWidth: 460 }}>{scoreParts.reduce((n, p) => n + p.max, 0) < 100 && "Parts we couldn’t measure are left out, and the rest is scaled to 100. "}This is a simple count, not a prediction. The same resume always gets the same score for this job.</p>
                     </details>}

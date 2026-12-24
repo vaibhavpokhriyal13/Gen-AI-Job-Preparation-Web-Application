@@ -49,6 +49,7 @@ svg { display: block; }
 .title--big { font-size: clamp(44px, 5.6vw, 76px); line-height: 1.02; }
 .title--small { font-size: clamp(26px, 2.7vw, 36px); line-height: 1.18; letter-spacing: 0; }
 .lead { margin-top: 18px; max-width: 31em; font-size: 19px; color: var(--soft); text-wrap: pretty; }
+.lead--wide { max-width: 44em; }
 .head { font-size: 20px; font-weight: 600; line-height: 1.4; }
 .soft { color: var(--soft); }
 .sheet .soft { color: var(--sheet-soft); }
@@ -165,6 +166,7 @@ main { flex: 1; display: flex; flex-direction: column; }
 }
 .verdict { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding-bottom: 44px; }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 32px; ul { margin-top: 6px; padding-left: 20px; line-height: 1.75; } }
+.after { padding-top: 56px; details[open] { flex-basis: 100%; } summary { padding: 0 10px; } }
 .ruled { padding-top: 32px; border-top: 1px solid var(--line-dark); }
 .talk { list-style: none; display: grid; gap: 14px; max-width: 46em; margin-top: 12px; }
 
@@ -180,9 +182,19 @@ main { flex: 1; display: flex; flex-direction: column; }
   &[aria-pressed="true"] { background: var(--lilac); color: var(--lilac-ink); }
 }
 
+// The question's advice sits beside the answer box when there is room for both
+.work { display: grid; gap: 20px 32px; align-items: start; }
+@media (min-width: 1080px) {
+  .desk { .side { flex: 1 1 260px; } .sheet { flex: 3 1 700px; } }
+  .work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); h3:first-child { margin-top: 0; } }
+}
+
 // ── Lists on a sheet ──
 .lines { padding-block: 4px; > * { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 18px 0; & + * { border-top: 1px solid var(--sheet-line); } } mark { border-radius: 4px; padding: 1px 4px; background: var(--lilac-pale); color: #3f2a7d; } }
 .ticks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; li { display: flex; align-items: center; gap: 8px; } svg { color: var(--lilac); } }
+
+.there { margin-top: 26px; }
+.count { margin-top: 18px; }
 
 // ── Pitch ──
 .script { margin-top: 16px; max-width: 25em; font: 400 clamp(23px, 2.35vw, 33px)/1.42 var(--serif); span { transition: color .4s ease-out; } }
@@ -191,14 +203,22 @@ main { flex: 1; display: flex; flex-direction: column; }
 // ── Road map ──
 .lamps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(48px, 1fr); margin: 0 var(--side); border-top: 6px solid var(--ink-dark); overflow-x: auto; scrollbar-width: none;
   button { display: flex; flex-direction: column; padding: 0; border: 0; background: transparent; text-align: center; &:hover svg { filter: brightness(1.15); } &:focus-visible { outline-offset: -3px; } }
-  svg { width: 100%; }
+  svg { width: 100%; max-height: 19vh; }
   button > span { flex: 1; width: 100%; padding: 12px 4px 14px; border-radius: 10px 10px 0 0; line-height: 1.3; color: var(--soft); }
   [aria-pressed="true"] > span { background: var(--sheet); color: var(--wall); }
   em { display: block; font-style: normal; font-size: 15px; }
 }
 
-// ── Resume ──
-.paper { display: grid; gap: 28px; max-width: 900px;
+// ── Resume and cover letter ──
+.wall--papers { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px; padding-bottom: 28px; }
+.bench { display: grid; gap: 20px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+@media (min-width: 900px) {
+  // The buttons stay beside the page while you scroll
+  .bench { grid-template-columns: minmax(0, 960px) 220px; gap: 28px; align-items: start; }
+  .tools { order: 1; position: sticky; top: 20px; flex-direction: column; align-items: stretch; }
+}
+.paper { display: grid; gap: 28px;
   .input { margin-top: 4px; }
   h2 { font-size: 20px; font-weight: 600; }
   .entry { display: grid; gap: 10px; padding-top: 14px; & + .entry { margin-top: 18px; border-top: 1px solid var(--sheet-line); } }
@@ -222,11 +242,12 @@ main { flex: 1; display: flex; flex-direction: column; }
   > div:hover .tip, > div:focus-visible .tip { display: block; }
   > div:nth-last-child(-n+4):nth-child(n+5) .tip { left: auto; right: 0; }
 }
+.scoreboard { flex: 2 1 420px; min-width: 0; align-self: flex-end; }
 .meter { height: 8px; border-radius: 4px; background: var(--line-dark); span { display: block; height: 100%; border-radius: 4px; background: var(--lilac); } }
 .plain { list-style: none; }
 
+@media (max-width: 899px) { .nav { order: 3; width: 100%; margin: 0 -4px; } }
 @media (max-width: 720px) {
-  .nav { order: 3; width: 100%; margin: 0 -4px; }
   .room { max-width: 270px; margin-inline: auto; }
   .door .room { max-width: 270px; align-self: center; }
   .door .words { padding-bottom: 0; }
@@ -250,6 +271,21 @@ main { flex: 1; display: flex; flex-direction: column; }
   .floor { padding-block: 20px 28px; }
   .split > .words { padding-bottom: 20px; }
   .room { max-height: 44vh; }
+  .room .names { font-size: 20px; }
+  .wall--slim { .room { max-height: 33vh; } > .words { flex-grow: 9; } }
+  .app .choices { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 14px 18px; }
+  .app form { gap: 12px; padding-bottom: 16px; }
+  .refit { margin-top: 14px !important; }
+  .wall--slim:has(+ .desk) { .words { padding-bottom: 14px; } .room { max-height: 17vh; } }
+  .wall--papers { padding-bottom: 16px; }
+  .there { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; margin-top: 10px; .ticks { margin: 0; } }
+  .count { margin-top: 2px; }
+  .lines > * { padding: 12px 0; }
+  .work { gap: 12px 32px; }
+  .desk { gap: 20px 28px; h3 { margin-top: 12px; } }
+  .chart { height: 116px; }
+  .after { padding-top: 34px; }
+  #letter { height: max(240px, 100dvh - 290px); }
   .btn--big, .go > label .input { min-height: 52px; }
 
   .reply { padding: 38px var(--side) 14px; .sheet { padding-block: 12px 14px; } #reply { height: 76px; } }
@@ -257,26 +293,28 @@ main { flex: 1; display: flex; flex-direction: column; }
   .lobby {
     // As tall as the screen, so the floor is always in view and the room takes what is left
     .words { flex-basis: 340px; align-self: flex-end; height: max(440px, 100dvh - 84px); padding-top: 12px; gap: 12px; }
+    &--more .words { height: max(420px, 100dvh - 134px); }
     .words .room { flex: 1 1 0; min-height: 0; max-height: none; }
     .sheet { flex-basis: 440px; margin: 6px 0 16px; }
     #job { height: clamp(96px, 100vh - 500px, 190px); }
     .file { min-height: 100px; }
   }
   .about { margin: 14px 0 8px; }
-  .go { margin-top: 12px; }
+  .go { margin-top: 12px; > label { flex-basis: 150px; } > div { flex-basis: 225px; } }
+  .scores { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px 16px; }
 
   .door {
     .words { padding: 10px 0 36px; }
     .words .title { margin-top: 14px !important; }
-    .room { max-height: 56vh; }
-    .sheet { margin-block: 10px; padding-block: 16px; }
-    form { gap: 8px; margin-top: 10px; }
+    .room { max-height: 46vh; }
+    .sheet { margin-block: 8px; padding-block: 14px; }
+    form { gap: 6px; margin-top: 8px; }
     .input { min-height: 44px; padding-block: 8px; margin-top: 4px; }
   }
 
   .script { margin-top: 10px; font-size: clamp(20px, min(2.35vw, 3.7vh), 33px); }
   .timer { font-size: 44px; }
-  .lamps svg { height: 17vh; }
+  .lamps { svg { height: 13vh; } button > span { padding-block: 8px 10px; } }
   .verdict { gap: 18px; padding-bottom: 24px; }
   .ruled { padding-top: 18px; }
 }

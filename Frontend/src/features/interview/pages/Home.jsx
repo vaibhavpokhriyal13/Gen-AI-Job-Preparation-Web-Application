@@ -97,7 +97,7 @@ const Home = () => {
         <>
             <Header />
             <main>
-                <div className="lobby">
+                <div className={`lobby ${plans.length ? "lobby--more" : ""}`}>
                     <section className="words">
                         <div>
                             <h1 className="title title--big">Take a seat. Let’s rehearse.</h1>
