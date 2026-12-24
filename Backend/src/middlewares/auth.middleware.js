@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken")
 const tokenBlacklistModel = require("../models/blacklist.model")
+const userModel = require("../models/user.model")
 
 
 async function authUser(req, res, next) {
@@ -31,6 +32,11 @@ async function authUser(req, res, next) {
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET)
+        // A new password ends every session that began before it
+        const user = await userModel.findById(decoded.id).select("passwordChangedAt")
+        if (!user || (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime())) {
+            return res.status(401).json({ message: "Please sign in again" })
+        }
         req.user = decoded
         next()
     } catch (err) {

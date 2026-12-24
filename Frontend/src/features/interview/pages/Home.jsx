@@ -1,376 +1,166 @@
-import React from 'react'
-import "../style/home.scss"
-import { useInterview } from '../hooks/useInterview'
-import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router'
-import { useAuth } from '../../auth/hooks/useAuth'
+import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
+import Header from "../../../ui/Header"
+import { Lobby, Cross } from "../../../ui/art"
+import { errorText, showDate, todayInput } from "../../../ui/text"
+import { createPlan, deletePlan, deleteSavedResume, getSavedResume, listPlans } from "../services/interview.api"
 
-const MAX_JD_CHARS = 5000
-const MAX_RESUME_BYTES = 3 * 1024 * 1024 // must match the backend multer limit
-
-const GENERATION_STEPS = [
-    "Analyzing target job requirements & core skills...",
-    "Parsing your profile details and experience...",
-    "Calculating candidate matches and key gaps...",
-    "Generating customized technical interview questions...",
-    "Formulating behavioral scenario questions...",
-    "Creating your personalized preparation road map...",
-    "Finalizing and formatting your strategy report..."
-];
+const MAX_JOB = 20000
+const MAX_FILE = 3 * 1024 * 1024 // must match the backend limit
+const STEPS = ["Reading the job description…", "Reading about you…", "Finding your skill gaps…", "Writing your questions…", "Planning your days…"]
 
 const Home = () => {
-    const { generateReport, getAllReports, reports, deleteReport } = useInterview()
-    const { handleLogout } = useAuth()
-    const [jobDescription, setJobDescription] = useState("")
-    const [selfDescription, setSelfDescription] = useState("")
-    const [isGenerating, setIsGenerating] = useState(false)
-    const [isLongWait, setIsLongWait] = useState(false)
-    const [isLoggingOut, setIsLoggingOut] = useState(false)
-    const [selectedFile, setSelectedFile] = useState(null)
-    const [currentStepIndex, setCurrentStepIndex] = useState(0)
-    const [formError, setFormError] = useState("")
-    const [isDragging, setIsDragging] = useState(false)
-    const resumeInputRef = useRef()
-    const longWaitTimerRef = useRef(null)
-
     const navigate = useNavigate()
+    const [plans, setPlans] = useState([])
+    const [plansError, setPlansError] = useState("")
+    const [saved, setSaved] = useState(null)
+    const [job, setJob] = useState("")
+    const [about, setAbout] = useState("")
+    const [date, setDate] = useState("")
+    const [file, setFile] = useState(null)
+    const [keep, setKeep] = useState(true)
+    const [over, setOver] = useState(false)
+    const [error, setError] = useState("")
+    const [step, setStep] = useState(0) // 0 = not started
+    const [ready, setReady] = useState(false)
+    const jobField = useRef(null)
+
     useEffect(() => {
-        getAllReports()
+        listPlans().then((d) => setPlans(d.interviewReports)).catch((e) => setPlansError(errorText(e, "We couldn’t load your earlier plans.")))
+        getSavedResume().then((d) => setSaved(d.savedResume)).catch(() => {}) // you can still upload one
     }, [])
 
-    // Cycle through generation steps while loading
+    const busy = step > 0
     useEffect(() => {
-        if (!isGenerating) {
-            setCurrentStepIndex(0)
-            return
-        }
-        const interval = setInterval(() => {
-            setCurrentStepIndex((prev) => (prev + 1) % GENERATION_STEPS.length)
-        }, 4500)
-        return () => clearInterval(interval)
-    }, [isGenerating])
+        if (!busy) return
+        const timer = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length)), 6000)
+        return () => clearInterval(timer)
+    }, [busy])
 
-    const onLogoutClick = async () => {
-        if (window.confirm("Are you sure you want to log out?")) {
-            setIsLoggingOut(true)
-            try {
-                await handleLogout()
-                navigate("/login")
-            } finally {
-                setIsLoggingOut(false)
-            }
-        }
+    const hasJob = Boolean(job.trim())
+    const hasPerson = Boolean(file || saved || about.trim())
+    const note = ready ? "Your interviewer is ready for you."
+        : busy ? STEPS[step - 1]
+            : !hasJob ? "Paste the job description to begin."
+                : !hasPerson ? "Now add your resume or a few lines about you."
+                    : "Everything is here. Preparing takes about a minute."
+
+    const choose = (chosen) => {
+        if (!chosen) return
+        if (chosen.type !== "application/pdf" && !/\.pdf$/i.test(chosen.name)) return setError("Upload your resume as a PDF.")
+        if (chosen.size > MAX_FILE) return setError("Your resume must be 3 MB or smaller.")
+        setError("")
+        setFile(chosen)
     }
 
-    const handleDeleteReport = async (reportId) => {
-        if (window.confirm("Are you sure you want to delete this interview plan? This action cannot be undone.")) {
-            await deleteReport(reportId)
-        }
-    }
-
-
-
-
-    // Only PDFs are parsed by the backend, and it rejects files over 3 MB
-    const acceptFile = (file) => {
-        if (!file) return
-        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name)
-        if (!isPdf) {
-            setFormError("Please upload your resume as a PDF.")
-            return
-        }
-        if (file.size > MAX_RESUME_BYTES) {
-            setFormError("Resume must be 3 MB or smaller.")
-            return
-        }
-        setFormError("")
-        setSelectedFile(file)
-    }
-
-    const handleFileChange = (e) => {
-        acceptFile(e.target.files[0])
-        e.target.value = ""
-    }
-
-    const handleDrop = (e) => {
+    const prepare = async (e) => {
         e.preventDefault()
-        setIsDragging(false)
-        acceptFile(e.dataTransfer.files?.[0])
-    }
-
-    const handleRemoveFile = () => {
-        setSelectedFile(null)
-        if (resumeInputRef.current) {
-            resumeInputRef.current.value = ""
+        if (busy) return
+        if (!hasJob || !hasPerson) {
+            setError(note)
+            if (!hasJob) jobField.current?.focus()
+            return
         }
-    }
-
-    const handleGenerateReport = async () => {
-        const resumeFile = selectedFile
-        setFormError("")
-        if (!jobDescription.trim()) {
-            setFormError("Please paste the job description to continue.");
-            return;
-        }
-        if (!resumeFile && !selfDescription.trim()) {
-            setFormError("Please provide either a resume or a self-description to continue.");
-            return;
-        }
-        setIsGenerating(true)
-        setIsLongWait(false)
-        // After 35s, show the "taking longer than usual" message
-        longWaitTimerRef.current = setTimeout(() => setIsLongWait(true), 35000)
+        setError("")
+        setStep(1)
         try {
-            const data = await generateReport({ jobDescription, selfDescription, resumeFile })
-            if (data && (data._id || data.id)) {
-                navigate(`/interview/${data._id || data.id}`);
-            } else {
-                setFormError("Something went wrong generating your report. Please try again.");
-            }
-        } catch (error) {
-            console.error("Failed to generate report:", error);
-            const errorMsg = error.response?.data?.message || "Something went wrong generating your report. Please try again.";
-            setFormError(errorMsg);
-        } finally {
-            setIsGenerating(false)
-            setIsLongWait(false)
-            clearTimeout(longWaitTimerRef.current)
+            const { interviewReport } = await createPlan({ jobDescription: job, selfDescription: about, interviewDate: date, resumeFile: file, saveResume: keep, useSavedResume: !file && Boolean(saved) })
+            setReady(true)
+            // A moment to see the door open
+            setTimeout(() => navigate(`/interview/${interviewReport._id}`), 700)
+        } catch (err) {
+            setError(errorText(err, "We couldn’t prepare your interview. Please try again."))
+            setStep(0)
         }
     }
 
+    const forgetResume = async () => {
+        try {
+            await deleteSavedResume()
+            setSaved(null)
+        } catch (err) {
+            setError(errorText(err, "We couldn’t remove your saved resume."))
+        }
+    }
 
+    const remove = async (plan) => {
+        if (!window.confirm(`Delete “${plan.title}” with all its answers and feedback? This can’t be undone.`)) return
+        try {
+            await deletePlan(plan._id)
+            setPlans((all) => all.filter((p) => p._id !== plan._id))
+        } catch (err) {
+            setPlansError(errorText(err, "We couldn’t delete that plan. Please try again."))
+        }
+    }
 
     return (
-        <div className='home-page'>
-
-            {/* ── Logging Out Overlay ── */}
-            {isLoggingOut && (
-                <div className='generating-overlay' role='status' aria-live='polite'>
-                    <div className='generating-overlay__card'>
-                        <div className='generating-overlay__spinner'>
-                            <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" style={{ animation: 'spinRotate 1.4s linear infinite', width: '56px', height: '56px' }}>
-                                <circle cx="25" cy="25" r="20" fill="none" stroke="#ff2d78" strokeWidth="4" strokeLinecap="round" style={{ strokeDasharray: '80 120', animation: 'spinDash 1.4s ease-in-out infinite' }} />
-                            </svg>
+        <>
+            <Header />
+            <main>
+                <div className="lobby">
+                    <section className="words">
+                        <div>
+                            <h1 className="title title--big">Take a seat. Let’s rehearse.</h1>
+                            <p className="lead">Add the job and a little about you. When the door opens, your interviewer is ready.</p>
                         </div>
-                        <p className='generating-overlay__title' style={{ color: '#e6edf3' }}>Logging Out&hellip;</p>
-                        <p className='generating-overlay__sub'>Please wait a moment while we end your session.</p>
-                        <div className='generating-overlay__dots'>
-                            <span /><span /><span />
+                        <Lobby lamp={hasJob} open={ready} />
+                    </section>
+                    <form className="sheet" onSubmit={prepare} aria-label="Your interview">
+                        <div className="row" style={{ justifyContent: "space-between" }}>
+                            <label className="head" htmlFor="job">Job description</label>
+                            {job.length > MAX_JOB * 0.8 && <span className="small soft">{job.length.toLocaleString()} of {MAX_JOB.toLocaleString()}</span>}
                         </div>
-                    </div>
-                </div>
-            )}
+                        <textarea ref={jobField} className="input" id="job" rows="7" maxLength={MAX_JOB} value={job} disabled={busy} onChange={(e) => { setJob(e.target.value); setError("") }} placeholder="Paste the full job description…" />
 
-            {/* ── Loading Overlay ── */}
-            {isGenerating && (
-                <div className='generating-overlay' role='status' aria-live='polite'>
-                    <div className='generating-overlay__card'>
-                        <div className='generating-overlay__spinner'>
-                            <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
-                                <circle cx="25" cy="25" r="20" fill="none" strokeWidth="4" />
-                            </svg>
-                        </div>
-                        {isLongWait ? (
-                            <>
-                                <p className='generating-overlay__title'>Taking longer than usual&hellip;</p>
-                                <p className='generating-overlay__sub'>The AI is still working on your plan. Please hang tight — don't close this page.</p>
-                            </>
-                        ) : (
-                            <>
-                                <p className='generating-overlay__title'>Generating your Interview Strategy&hellip;</p>
-                                <p className='generating-overlay__sub'>{GENERATION_STEPS[currentStepIndex]}</p>
-                            </>
-                        )}
-                        <div className='generating-overlay__dots'>
-                            <span /><span /><span />
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Top Navigation Bar */}
-            <nav className='home-nav-bar'>
-                <a className='home-nav-bar__brand' href="/" onClick={(e) => { e.preventDefault(); navigate("/") }}>
-                    <span className='home-nav-bar__logo' aria-hidden="true">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" /></svg>
-                    </span>
-                    <span className='home-nav-bar__name'>PrepAi</span>
-                </a>
-                <button type='button' className='home-logout-btn' onClick={onLogoutClick}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                    Log Out
-                </button>
-            </nav>
-
-            <header className='page-header'>
-                <h1>Create Your Custom <span className='highlight'>Interview Plan</span></h1>
-                <p>Let our AI analyze the job requirements and your unique profile to build a winning strategy.</p>
-            </header>
-
-            {/* Main Card */}
-            <div className='interview-card'>
-                <div className='interview-card__body'>
-
-                    {/* Left Panel - Job Description */}
-                    <div className='panel panel--left'>
-                        <div className='panel__header'>
-                            <span className='panel__icon'>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></svg>
-                            </span>
-                            <h2 id='jd-heading'>Target Job Description</h2>
-                            <span className='badge badge--required'>Required</span>
-                        </div>
-                        <textarea onChange={(e) => setJobDescription(e.target.value)}
-                            value={jobDescription}
-                            className='panel__textarea'
-                            aria-labelledby='jd-heading'
-                            aria-describedby='jd-counter'
-                            placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
-                            maxLength={MAX_JD_CHARS}
-                        />
-                        <div id='jd-counter' className='char-counter'>{jobDescription.length} / {MAX_JD_CHARS} chars</div>
-                    </div>
-
-                    {/* Vertical Divider */}
-                    <div className='panel-divider' />
-
-                    {/* Right Panel - Profile */}
-                    <div className='panel panel--right'>
-                        <div className='panel__header'>
-                            <span className='panel__icon'>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-                            </span>
-                            <h2>Your Profile</h2>
-                        </div>
-
-                        {/* Upload Resume */}
-                        <div className='upload-section'>
-                            <label className='section-label' htmlFor='resume'>
-                                Upload Resume
-                                <span className='badge badge--best'>Best Results</span>
+                        <h2 className="head" style={{ marginTop: 24 }}>About you</h2>
+                        <p className="soft" style={{ marginBottom: 12 }}>Add your resume, write a few lines, or do both.</p>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+                            <label className={`file ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) choose(e.dataTransfer.files?.[0]) }}>
+                                <input className="hide" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(e) => { choose(e.target.files[0]); e.target.value = "" }} />
+                                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#5b3fa8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 14V3M6.5 7.5L11 3l4.5 4.5M3 14v5h16v-5" /></svg>
+                                <span className="strong wrap">{file?.name || saved?.fileName || "Upload your resume"}</span>
+                                <span className="small soft">{file || saved ? "Choose a different PDF" : "PDF, up to 3 MB. Best results."}</span>
                             </label>
-                            {selectedFile ? (
-                                <div className='file-selected-box'>
-                                    <div className='file-selected-details'>
-                                        <span className='file-icon'>
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
-                                        </span>
-                                        <div className='file-info'>
-                                            <p className='file-name'>{selectedFile.name}</p>
-                                            <p className='file-size'>{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
-                                        </div>
-                                    </div>
-                                    <button type='button' className='remove-file-btn' onClick={handleRemoveFile} aria-label={`Remove ${selectedFile.name}`}>
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                                    </button>
-                                </div>
-                            ) : (
-                                <label
-                                    className={`dropzone ${isDragging ? 'dropzone--dragging' : ''}`}
-                                    htmlFor='resume'
-                                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
-                                    onDragLeave={() => setIsDragging(false)}
-                                    onDrop={handleDrop}
-                                >
-                                    <span className='dropzone__icon'>
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
-                                    </span>
-                                    <p className='dropzone__title'>Click to upload or drag &amp; drop</p>
-                                    <p className='dropzone__subtitle'>PDF only (max 3 MB)</p>
-                                    <input ref={resumeInputRef} onChange={handleFileChange} className='visually-hidden' type='file' id='resume' name='resume' accept='application/pdf,.pdf' />
-                                </label>
-                            )}
+                            <div style={{ flex: "2 1 220px", minWidth: 0 }}>
+                                <label className="hide" htmlFor="about">A few lines about you</label>
+                                <textarea className="input" id="about" maxLength={MAX_JOB} value={about} disabled={busy} onChange={(e) => { setAbout(e.target.value); setError("") }} placeholder="Years of experience, main skills, recent work…" style={{ height: "100%", minHeight: 112, marginTop: 0 }} />
+                            </div>
                         </div>
+                        {file
+                            ? <div className="row" style={{ justifyContent: "space-between" }}>
+                                <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep this resume for next time</label>
+                                <button type="button" className="link" onClick={() => setFile(null)}>Remove file</button>
+                            </div>
+                            : saved && <div className="row" style={{ justifyContent: "space-between" }}>
+                                <span className="soft">Saved {showDate(saved.savedAt)}</span>
+                                <button type="button" className="link" onClick={forgetResume}>Forget this resume</button>
+                            </div>}
 
-                        {/* OR Divider */}
-                        <div className='or-divider'><span>OR</span></div>
+                        <label className="field" style={{ marginTop: 16 }}>Interview date <span className="soft" style={{ fontWeight: 400 }}>if you know it</span>
+                            <input className="input" type="date" min={todayInput()} value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} style={{ maxWidth: 220 }} />
+                        </label>
 
-                        {/* Quick Self-Description */}
-                        <div className='self-description'>
-                            <label className='section-label' htmlFor='selfDescription'>Quick Self-Description</label>
-                            <textarea onChange={(e) => setSelfDescription(e.target.value)}
-                                value={selfDescription}
-                                id='selfDescription'
-                                name='selfDescription'
-                                className='panel__textarea panel__textarea--short'
-                                placeholder="Briefly describe your experience, key skills, and years of experience if you don't have a resume handy..."
-                            />
-                        </div>
-
-                        {/* Info Box */}
-                        <div className='info-box'>
-                            <span className='info-box__icon'>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" stroke="#1a1f27" strokeWidth="2" /><line x1="12" y1="16" x2="12.01" y2="16" stroke="#1a1f27" strokeWidth="2" /></svg>
-                            </span>
-                            <p>Either a <strong>Resume</strong> or a <strong>Self Description</strong> is required to generate a personalized plan.</p>
-                        </div>
-                    </div>
+                        <p role={error ? "alert" : "status"} className={error ? "error" : "strong soft"} style={{ margin: "20px 0 10px" }}>{error || note}</p>
+                        <button className="btn btn--main btn--big" aria-busy={busy} style={{ width: "100%" }}>{ready ? "Walk in" : busy ? "Preparing…" : "Prepare my interview"}</button>
+                        {busy && <div className="bars" aria-hidden="true" style={{ marginTop: 12 }}>{STEPS.map((s, k) => <span key={s} className={ready || k < step ? "on" : ""} />)}</div>}
+                    </form>
                 </div>
-
-                {formError && (
-                    <p className='form-error' role='alert'>{formError}</p>
-                )}
-
-                {/* Card Footer */}
-                <div className='interview-card__footer'>
-                    <span className='footer-info'>AI-Powered Strategy Generation</span>
-                    <button
-                        onClick={handleGenerateReport}
-                        className='generate-btn'
-                        disabled={isGenerating}
-                        aria-busy={isGenerating}
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" /></svg>
-                        {isGenerating ? "Generating..." : "Generate My Interview Strategy"}
-                    </button>
-                </div>
-            </div>
-
-            {/* Recent Reports List (Static Structural Representation) */}
-            {reports.length > 0 && (
-                <section className='recent-reports '>
-                    <h2>My Recent Interview Plans</h2>
-                    <ul className='reports-list'>
-                        {reports.map(report => (
-                            <li key={report._id} className='report-item' onClick={() => navigate(`/interview/${report._id}`)}>
-                                <div className='report-item__details'>
-                                    <h3>
-                                        {/* Real link so the row is reachable by keyboard and can open in a new tab */}
-                                        <a
-                                            className='report-item__link'
-                                            href={`/interview/${report._id}`}
-                                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`/interview/${report._id}`) }}
-                                        >
-                                            {report.title || "Untitled Position"}
-                                        </a>
-                                    </h3>
-                                    <div className='report-item__meta-row'>
-                                        <span className='report-meta'>{new Date(report.createdAt).toLocaleDateString()}</span>
-                                        <span className='report-match-score'>Match: {report.matchScore}%</span>
-                                    </div>
-                                </div>
-                                <button
-                                    className='delete-report-btn'
-                                    onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleDeleteReport(report._id)
-                                    }}
-                                    title='Delete Plan'
-                                    aria-label={`Delete plan: ${report.title || "Untitled Position"}`}
-                                    type='button'
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
+                <section className="floor floor--grow">
+                    <h2 className="head">Your rehearsals</h2>
+                    {plansError && <p className="error" role="alert">{plansError}</p>}
+                    {plans.length
+                        ? <ul className="plans">{plans.map((p) => (
+                            <li key={p._id}>
+                                <Link to={`/interview/${p._id}`}>
+                                    <span className="wrap"><span className="strong">{p.title}</span><span className="small soft" style={{ display: "block" }}>{[p.application?.company, showDate(p.createdAt)].filter(Boolean).join(", ")}</span></span>
+                                    <span className="small soft" style={{ whiteSpace: "nowrap" }}><strong style={{ color: "var(--text)" }}>{p.matchScore}%</strong> match</span>
+                                </Link>
+                                <button type="button" className="icon-btn" aria-label={`Delete ${p.title}`} onClick={() => remove(p)}><Cross /></button>
+                            </li>))}</ul>
+                        : !plansError && <p className="soft">Your plans will be kept here, so you can come back and practice again.</p>}
                 </section>
-            )}
-
-
-
-
-        </div>
+            </main>
+        </>
     )
 }
 

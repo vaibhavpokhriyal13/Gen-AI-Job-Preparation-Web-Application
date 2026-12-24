@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/young-serif": "^5.3.1",
     "axios": "^1.18.0",
     "cors": "^2.8.6",
     "react": "^19.2.6",

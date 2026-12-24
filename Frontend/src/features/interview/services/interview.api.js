@@ -1,116 +1,54 @@
-import axios from "axios";
+import api from "../../../ui/api"
 
-const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
-    withCredentials: true,
-})
+const root = "/api/interview"
+const data = (response) => response.data
 
-// Attach JWT from localStorage as Authorization header on every request.
-// This is the mobile-safe fallback: cross-origin cookies are blocked on
-// Safari/iOS, so we send the token via header instead.
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem("auth_token")
-    if (token) {
-        config.headers["Authorization"] = `Bearer ${token}`
+// Plans
+export const createPlan = ({ jobDescription, selfDescription, interviewDate, resumeFile, saveResume, useSavedResume }) => {
+    const form = new FormData()
+    if (resumeFile) form.append("resume", resumeFile)
+    form.append("jobDescription", jobDescription)
+    form.append("selfDescription", selfDescription)
+    form.append("interviewDate", interviewDate)
+    form.append("saveResume", saveResume)
+    form.append("useSavedResume", useSavedResume)
+    // The browser sets the multipart header itself, with the right boundary
+    return api.post(`${root}/`, form).then(data)
+}
+export const listPlans = () => api.get(root).then(data)
+export const getPlan = (id) => api.get(`${root}/report/${id}`).then(data)
+export const deletePlan = (id) => api.delete(`${root}/report/${id}`).then(data)
+export const updatePlan = (id, change) => api.patch(`${root}/report/${id}`, change).then(data)
+export const fitPlanToDate = (id, interviewDate) => api.post(`${root}/report/${id}/plan`, { interviewDate }).then(data)
+export const getSavedResume = () => api.get(`${root}/saved-resume`).then(data)
+export const deleteSavedResume = () => api.delete(`${root}/saved-resume`).then(data)
+export const getProgress = () => api.get(`${root}/progress`).then(data)
+
+// Practice
+export const practice = (id, { kind, index, answer }) => api.post(`${root}/practice/${id}`, { kind, index, answer }).then(data)
+export const getPitch = (id, regenerate = false) => api.get(`${root}/elevator-pitch/${id}${regenerate ? "?regenerate=true" : ""}`).then(data)
+export const startInterview = (id, choices) => api.post(`${root}/live/${id}`, choices).then(data)
+export const sendReply = (sessionId, reply) => api.post(`${root}/live/session/${sessionId}/reply`, { reply }).then(data)
+
+// Resume and cover letter
+export const writeResume = (id) => api.post(`${root}/resume/${id}`).then(data)
+export const saveResume = (id, resumeDraft) => api.put(`${root}/resume/${id}`, { resumeDraft }).then(data)
+export const downloadResume = async (id, name) => {
+    try {
+        const file = await api.get(`${root}/resume/pdf/${id}`, { responseType: "blob" }).then(data)
+        const url = URL.createObjectURL(file)
+        const link = document.createElement("a")
+        link.href = url
+        link.download = `${name || "resume"}.pdf`
+        document.body.appendChild(link) // Firefox needs the link in the page
+        link.click()
+        link.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+        // The error message arrives as a file too, so unpack it
+        if (error.response?.data instanceof Blob) error.response.data = JSON.parse(await error.response.data.text().catch(() => "{}") || "{}")
+        throw error
     }
-    return config
-})
-
-/**
- * @description Service to generate interview report based on user self description,resume and job description.
- * 
- */
-
-
-export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }) => {
-    const formData = new FormData();
-    if (resumeFile) {
-        formData.append("resume", resumeFile); // only attach if a file was actually selected
-    }
-    formData.append("jobDescription", jobDescription);
-    formData.append("selfDescription", selfDescription);
-
-    // Do NOT set Content-Type manually — axios will auto-set multipart/form-data
-    // WITH the correct boundary parameter. Setting it manually breaks multer on mobile.
-    const response = await api.post("/api/interview/", formData)
-
-    return response.data
 }
-
-
-
-/**
- * @description Service to get interview report by interview id.
- * 
- 
-*/
-
-
-
-export const generateInterviewReportById = async (id) => {
-    const response = await api.get(`/api/interview/report/${id}`)
-    return response.data
-}
-
-/**
- * @description Service to get all interview reports of user.
- */
-
-export const getAllInterviewReports = async () => {
-    const response = await api.get("/api/interview")
-
-    return response.data
-}
-
-/**
- * @description Service to generate resume pdf from interview report.
- */
-
-export const generateResumePdf = async ({ interviewReportId }) => {
-    const response = await api.get(`/api/interview/resume/pdf/${interviewReportId}`, { responseType: "blob" })
-
-
-    return response.data
-}
-
-/**
- * @description Service to delete an interview report.
- */
-export const deleteInterviewReportById = async (id) => {
-    const response = await api.delete(`/api/interview/report/${id}`)
-    return response.data
-}
-
-/**
- * @description Service to evaluate candidate's practice interview answer.
- */
-export const evaluateCandidateAnswer = async ({ question, intention, modelAnswer, candidateAnswer }) => {
-    const response = await api.post("/api/interview/evaluate-answer", {
-        question,
-        intention,
-        modelAnswer,
-        candidateAnswer
-    })
-    return response.data
-}
-
-/**
- * @description Service to get a customized 60-second elevator pitch (cached in DB unless regenerate=true).
- */
-export const getElevatorPitch = async (interviewId, regenerate = false) => {
-    const response = await api.get(`/api/interview/elevator-pitch/${interviewId}${regenerate ? '?regenerate=true' : ''}`)
-    return response.data
-}
-
-/**
- * @description Service to conduct a multi-turn live AI interview turn with dynamic follow-ups.
- */
-export const sendLiveInterviewTurn = async (interviewId, { history, candidateReply, turnNumber, maxTurns = 4 }) => {
-    const response = await api.post(`/api/interview/live-turn/${interviewId}`, {
-        history,
-        candidateReply,
-        turnNumber,
-        maxTurns
-    })
-    return response.data
-}
+export const writeLetter = (id) => api.post(`${root}/cover-letter/${id}`).then(data)
+export const saveLetter = (id, text) => api.put(`${root}/cover-letter/${id}`, { text }).then(data)

@@ -1,72 +1,34 @@
 const express = require("express")
-const authMiddleware = require("../middlewares/auth.middleware")
-const interviewController = require("../controllers/interview.controller")
-
+const { authUser } = require("../middlewares/auth.middleware")
 const upload = require("../middlewares/file.middleware")
+const interview = require("../controllers/interview.controller")
 
-const interviewRouter = express.Router()
+// Every route here is private. All of them only touch the signed-in person's own data.
+const router = express.Router()
+router.use(authUser)
 
+// Plans
+router.post("/", upload.single("resume"), interview.createReport)
+router.get("/", interview.listReports)
+router.get("/progress", interview.getProgress)
+router.get("/saved-resume", interview.getSavedResume)
+router.delete("/saved-resume", interview.deleteSavedResume)
+router.get("/report/:interviewId", interview.getReport)
+router.patch("/report/:interviewId", interview.updateReport)
+router.delete("/report/:interviewId", interview.deleteReport)
+router.post("/report/:interviewId/plan", interview.replan)
 
-/**
- * @route POST /api/interview/
- * @description generate new interview report on the basis of user self description ,resyme pdf, and job description.
- * @access private
- */
+// Practice
+router.post("/practice/:interviewId", interview.practiceAnswer)
+router.get("/elevator-pitch/:interviewId", interview.getPitch)
+router.post("/live/:interviewId", interview.startSession)
+router.post("/live/session/:sessionId/reply", interview.replyToSession)
 
+// Resume and cover letter
+router.post("/resume/:interviewId", interview.createResumeDraft)
+router.put("/resume/:interviewId", interview.saveResumeDraft)
+router.get("/resume/pdf/:interviewId", interview.downloadResume)
+router.post("/cover-letter/:interviewId", interview.createCoverLetter)
+router.put("/cover-letter/:interviewId", interview.saveCoverLetter)
 
-interviewRouter.post("/", authMiddleware.authUser, upload.single("resume"), interviewController.generateInterviewReportController)
-
-
-/**
- * @route GET /api/interview/report/:interviewId
- * @description get interview report by interviewId.
- * @access private
- */
-interviewRouter.get("/report/:interviewId", authMiddleware.authUser, interviewController.getInterviewReportByIdController);
-
-
-/**
- * @route GET /api/interview/
- * @description get all interview reports of the user.
- * @access private
- */
-interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInterviewReportsController);
-
-
-/**
- * @route POST /api/interview/resume/:interviewReportId
- * @description generate and download resume pdf of user from interview report.
- * @access private
- */
-interviewRouter.get("/resume/pdf/:interviewReportId", authMiddleware.authUser, interviewController.generateResumePdfController);
-
-
-/**
- * @route DELETE /api/interview/report/:interviewId
- * @description delete interview report by interviewId.
- * @access private
- */
-interviewRouter.delete("/report/:interviewId", authMiddleware.authUser, interviewController.deleteInterviewReportController);
-
-/**
- * @route POST /api/interview/evaluate-answer
- * @description evaluate a candidate's practice answer with AI
- * @access private
- */
-interviewRouter.post("/evaluate-answer", authMiddleware.authUser, interviewController.evaluateAnswerController);
-
-/**
- * @route GET /api/interview/elevator-pitch/:interviewId
- * @description generate a 60-second elevator pitch for the interview
- * @access private
- */
-interviewRouter.get("/elevator-pitch/:interviewId", authMiddleware.authUser, interviewController.getElevatorPitchController);
-
-/**
- * @route POST /api/interview/live-turn/:interviewId
- * @description conduct a multi-turn live AI interview with dynamic follow-ups
- * @access private
- */
-interviewRouter.post("/live-turn/:interviewId", authMiddleware.authUser, interviewController.liveInterviewTurnController);
-
-module.exports = interviewRouter
+module.exports = router

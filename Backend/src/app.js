@@ -3,6 +3,7 @@ const cookieParser = require("cookie-parser")
 const cors = require("cors")
 const helmet = require("helmet")
 const rateLimit = require("express-rate-limit")
+const { isOurSite } = require("./config/site")
 
 const app = express()
 
@@ -35,8 +36,18 @@ app.use(mongoSanitizer)
 // Limiters to prevent service spam and brute forcing
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 150,
+    max: 400,
     message: { message: "Too many requests from this IP, please try again after 15 minutes" },
+    standardHeaders: true,
+    legacyHeaders: false,
+})
+
+// Almost every POST under /api/interview calls the AI, which has a limited free quota
+const aiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 60,
+    skip: (req) => req.method !== "POST",
+    message: { message: "That’s a lot of practice at once. Take a short break and try again in 15 minutes." },
     standardHeaders: true,
     legacyHeaders: false,
 })
@@ -49,29 +60,23 @@ const authLimiter = rateLimit({
     legacyHeaders: false,
 })
 
-const allowedOrigins = [
-    process.env.CLIENT_URL,
-    "http://localhost:5173",
-    "http://localhost:3000"
-].filter(Boolean);
+// Each request here can send an email, so it is much stricter
+const resetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 5,
+    message: { message: "Too many reset requests. Try again in 15 minutes." },
+    standardHeaders: true,
+    legacyHeaders: false,
+})
 
-app.use(cors({
-    origin: function (origin, callback) {
-        if (!origin) return callback(null, true);
-        let hostname = "";
-        try { hostname = new URL(origin).hostname } catch { return callback(null, false) }
-        const isAllowed = allowedOrigins.includes(origin) ||
-            hostname === "localhost" ||
-            hostname.endsWith(".vercel.app") ||
-            hostname.endsWith(".onrender.com");
-        if (isAllowed) {
-            callback(null, true);
-        } else {
-            callback(null, false);
-        }
-    },
-    credentials: true
-}));
+// Tools without a browser send no Origin, and still need a valid token.
+// Other websites are refused outright: hiding the reply alone would still run the request.
+app.use((req, res, next) => {
+    const origin = req.get("origin")
+    if (origin && !isOurSite(origin)) return res.status(403).json({ message: "This website isn’t allowed to use PrepAi." })
+    next()
+})
+app.use(cors({ origin: (origin, callback) => callback(null, Boolean(origin) && isOurSite(origin)), credentials: true }))
 
 app.use(express.json({ limit: "200kb" }))
 app.use(cookieParser())
@@ -79,8 +84,11 @@ app.use(cookieParser())
 const authRouter = require("./routes/auth.routes")
 const interviewRouter = require("./routes/interview.routes")
 
-app.use("/api/auth", authLimiter, authRouter)
-app.use("/api/interview", apiLimiter, interviewRouter)
+app.use("/api/auth/forgot-password", resetLimiter)
+// Every page load checks the session, so only the password routes count toward the strict limit
+app.use(["/api/auth/login", "/api/auth/register", "/api/auth/reset-password"], authLimiter)
+app.use("/api/auth", authRouter)
+app.use("/api/interview", apiLimiter, aiLimiter, interviewRouter)
 
 // Central JSON error handler: invalid ObjectIds, upload errors and anything uncaught
 // come back as JSON instead of Express's default HTML page.
