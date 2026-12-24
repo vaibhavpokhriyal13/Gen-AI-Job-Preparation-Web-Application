@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router"
 import { InterviewRoom, Mic } from "../../../ui/art"
-import { canDictate, canSpeak, speak, stopSpeaking, useDictation } from "../../../ui/speech"
+import { canDictate, canSpeak, stopSpeaking, useDictation, useVoice } from "../../../ui/speech"
 import { errorText, showDate } from "../../../ui/text"
 import { sendReply, startInterview } from "../services/interview.api"
 
@@ -57,7 +57,7 @@ const Setup = ({ report, past, onStart }) => {
                         ))}
                     </div>
                     <div className="row" style={{ marginTop: 22, gap: "10px 20px" }}>
-                        <button className="btn btn--dark btn--big" aria-busy={busy}>{busy ? "Your interviewer is sitting down…" : "Start the interview"}</button>
+                        <button className="btn btn--dark btn--big" aria-busy={busy}>{busy ? "Your interviewer is sitting down…" : "Set up my interview"}</button>
                         <span role="alert" className="error">{error}</span>
                     </div>
                 </form>
@@ -66,30 +66,61 @@ const Setup = ({ report, past, onStart }) => {
     )
 }
 
+const MUTED = "prepai-interviewer-muted"
+
+/** Nothing is said until you press Start. After that you can pause, or mute the voice, at any time. */
 const Talking = ({ session, hint, onReply }) => {
     const [reply, setReply] = useState("")
     const [thinking, setThinking] = useState(false)
-    const [voice, setVoice] = useState(true)
+    const [stage, setStage] = useState("ready") // ready, live or paused
+    const [muted, setMuted] = useState(() => localStorage.getItem(MUTED) === "yes")
     const [error, setError] = useState("")
     const mic = useDictation(reply, setReply)
+    const voice = useVoice()
+    const heard = useRef(0) // How many messages there were when you last heard the interviewer out
 
     const { messages, turn, maxTurns } = session
     const asked = messages.at(-1)
     const lastAnswer = messages.at(-2)?.text
 
+    const live = stage === "live"
+    const { say } = voice
+    const now = messages.length
+
+    // Reads each question once. If you pause or mute partway, it's read again when you come back.
     useEffect(() => {
-        if (voice) speak(asked.text)
+        if (!live || muted || heard.current === now) return
+        say(asked.text, (reachedEnd) => { if (reachedEnd) heard.current = now })
         return stopSpeaking
-        // Speaks once per question, not when the voice switch changes
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [asked.text])
+    }, [live, muted, now, asked.text, say])
+
+    const control = () => {
+        if (live) {
+            mic.stop()
+            stopSpeaking()
+        }
+        setError("")
+        setStage(live ? "paused" : "live")
+    }
+
+    const mute = () => {
+        stopSpeaking()
+        localStorage.setItem(MUTED, muted ? "no" : "yes")
+        setMuted(!muted)
+    }
+
+    const talk = () => {
+        heard.current = now
+        mic.toggle()
+    }
 
     const send = async (e) => {
         e.preventDefault()
-        if (thinking) return
+        if (thinking || !live) return
         if (!reply.trim()) return setError("Say or type an answer first.")
         mic.stop()
         stopSpeaking()
+        heard.current = now
         setError("")
         setThinking(true)
         try {
@@ -105,19 +136,27 @@ const Talking = ({ session, hint, onReply }) => {
     }
 
     const problem = error || mic.problem
+    const status = thinking ? (turn === maxTurns ? "Writing your feedback…" : "Reading your answer…")
+        : stage === "ready" ? "Not started" : stage === "paused" ? "Paused"
+            : mic.listening ? "Listening" : voice.speaking ? "Interviewer is speaking" : "Your turn"
     return (
         <>
             <div className="wall wall--grow split">
                 <section className="words" style={{ flexBasis: 480 }}>
                     <div className="row soft" style={{ gap: 14 }}><span>Question {turn} of {maxTurns}</span><span className="bars" aria-hidden="true">{Array.from({ length: maxTurns }, (_, k) => <span key={k} className={k < turn ? "on" : ""} style={{ width: 28 }} />)}</span></div>
+                    {stage === "ready" ? <>
+                        <h1 className="title" style={{ marginTop: 14 }}>Ready when you are</h1>
+                        <p className="lead">Press Start to {turn > 1 ? "carry on from where you left off" : "hear the first question"}. You can pause at any time.</p>
+                    </> : <>
                     <div aria-live="polite">
                         {asked.text !== asked.question && <p className="lead">{asked.text.replace(asked.question, "").trim()}</p>}
-                        <h1 className="title" style={{ marginTop: 14, fontSize: "clamp(30px, 3.6vw, 50px)", lineHeight: 1.14, maxWidth: "16em" }}>{asked.question || asked.text}</h1>
+                        <h1 className="title" style={{ marginTop: 14, fontSize: "clamp(30px, min(3.6vw, 6.2vh), 50px)", lineHeight: 1.14, maxWidth: "19em" }}>{asked.question || asked.text}</h1>
                     </div>
                     {hint && <p className="lead" style={{ fontSize: 17 }}>{hint}</p>}
                     {lastAnswer && <details style={{ marginTop: 14, maxWidth: "40em" }}><summary className="link" style={{ display: "inline-flex", alignItems: "center" }}>Show my last answer</summary><p className="soft wrap">{lastAnswer}</p></details>}
+                    </>}
                 </section>
-                <InterviewRoom them={!mic.listening} you={mic.listening} />
+                <InterviewRoom them={live && !mic.listening} you={mic.listening} />
             </div>
             <div className="floor reply">
                 <form className="sheet" onSubmit={send}>
@@ -125,14 +164,16 @@ const Talking = ({ session, hint, onReply }) => {
                         <label className="head" htmlFor="reply">Your answer</label>
                         <span className={problem ? "error row" : "soft strong row"} role={problem ? "alert" : "status"}>
                             {mic.listening && <span className="voice" aria-hidden="true">{[10, 18, 26, 14, 22, 28, 16, 24, 12, 20].map((h, k) => <span key={k} style={{ height: h, animationDelay: `-${k * 0.17}s` }} />)}</span>}
-                            {problem || (thinking ? (turn === maxTurns ? "Writing your feedback…" : "Reading your answer…") : mic.listening ? "Listening" : "Your turn")}
+                            {problem || status}
                         </span>
                     </div>
-                    <textarea className="input" id="reply" rows="3" maxLength="5000" value={reply} readOnly={thinking} onChange={(e) => { setReply(e.target.value); setError("") }} placeholder={canDictate ? "Press Speak, or type here…" : "Type your answer here…"} style={{ margin: "10px 0 14px", fontSize: 18 }} />
+                    <textarea className="input" id="reply" rows="3" maxLength="5000" value={reply} readOnly={thinking} disabled={!live} onChange={(e) => { setReply(e.target.value); setError("") }} placeholder={stage === "ready" ? "You can answer once the interview starts." : canDictate ? "Press Speak, or type here…" : "Type your answer here…"} style={{ margin: "10px 0 14px", fontSize: 18 }} />
                     <div className="row">
-                        <button className="btn btn--dark grow" aria-busy={thinking}>{thinking ? "Sending…" : "Send answer"}</button>
-                        {canDictate && <button type="button" className="btn btn--line grow" aria-pressed={mic.listening} disabled={thinking} onClick={mic.toggle}><Mic />{mic.listening ? "Stop" : "Speak"}</button>}
-                        {canSpeak && <button type="button" className="switch" role="switch" aria-checked={voice} onClick={() => { if (voice) stopSpeaking(); else speak(asked.text); setVoice(!voice) }}>Interviewer voice<i aria-hidden="true" /></button>}
+                        {live && <button className="btn btn--dark grow" aria-busy={thinking}>{thinking ? "Sending…" : "Send answer"}</button>}
+                        {live && canDictate && <button type="button" className="btn btn--line grow" aria-pressed={mic.listening} disabled={thinking} onClick={talk}><Mic />{mic.listening ? "Done speaking" : "Speak"}</button>}
+                        <button key="control" type="button" className={`btn grow ${live ? "btn--line" : "btn--dark"}`} onClick={control}>{live ? "Pause" : stage === "paused" ? "Resume" : "Start"}</button>
+                        {canSpeak && <button key="mute" type="button" className="btn btn--line grow" onClick={mute}>{muted ? "Unmute interviewer" : "Mute interviewer"}</button>}
+                        {live && canSpeak && !muted && !voice.speaking && !mic.listening && !thinking && <button type="button" className="link" onClick={() => say(asked.text)}>Hear it again</button>}
                     </div>
                 </form>
             </div>

@@ -154,10 +154,6 @@ main { flex: 1; display: flex; flex-direction: column; }
 .reply { padding-top: 48px; .sheet { padding-block: 20px; } }
 .voice { display: flex; align-items: center; gap: 3px; height: 28px; span { width: 4px; border-radius: 2px; background: var(--purple); animation: talk .9s ease-in-out infinite alternate; } }
 @keyframes talk { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
-.switch { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-left: auto; padding: 0; border: 0; background: transparent; font-weight: 500;
-  i { width: 46px; height: 26px; padding: 3px; border-radius: 13px; background: #6b8278; &::after { content: ""; display: block; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: transform .2s ease-out; } }
-  &[aria-checked="true"] i { background: var(--purple); &::after { transform: translateX(20px); } }
-}
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 20px 28px; }
 .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 18px 24px;
   div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -288,7 +284,7 @@ main { flex: 1; display: flex; flex-direction: column; }
   #letter { height: max(240px, 100dvh - 290px); }
   .btn--big, .go > label .input { min-height: 52px; }
 
-  .reply { padding: 38px var(--side) 14px; .sheet { padding-block: 12px 14px; } #reply { height: 76px; } }
+  .reply { position: sticky; bottom: 0; z-index: 1; padding: 38px var(--side) 14px; .sheet { padding-block: 12px 14px; } #reply { height: 76px; } }
 
   .lobby {
     // As tall as the screen, so the floor is always in view and the room takes what is left

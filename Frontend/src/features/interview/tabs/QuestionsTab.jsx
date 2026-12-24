@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useOutletContext, useSearchParams } from "react-router"
 import { CardBoard, Mic, Tick } from "../../../ui/art"
-import { canDictate, canSpeak, speak, stopSpeaking, useDictation } from "../../../ui/speech"
+import { canDictate, canSpeak, stopSpeaking, useDictation, useVoice } from "../../../ui/speech"
 import { count, errorText } from "../../../ui/text"
 import { practice } from "../services/interview.api"
 
@@ -27,6 +27,7 @@ const Desk = ({ item, kind, index, attempts, onAttempt, planId }) => {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
     const mic = useDictation(text, setText)
+    const voice = useVoice()
     const words = text.trim() ? text.trim().split(/\s+/).length : 0
     const problem = error || mic.problem
 
@@ -49,7 +50,7 @@ const Desk = ({ item, kind, index, attempts, onAttempt, planId }) => {
     return (
         <article className="sheet">
             <h2 className="title title--small">{item.question}</h2>
-            {canSpeak && <button type="button" className="link" onClick={() => speak(item.question)}>Hear the question</button>}
+            {canSpeak && <button type="button" className="link" onClick={() => (voice.speaking ? stopSpeaking() : voice.say(item.question))}>{voice.speaking ? "Stop reading" : "Hear the question"}</button>}
             <div className="work">
             <div>
                 <h3>Why they ask</h3><p>{item.intention}</p>
@@ -83,7 +84,7 @@ const QuestionsTab = () => {
     const triesFor = (k, i) => attempts.filter((a) => a.kind === k && a.index === i)
     const total = lists.technical.length + lists.behavioral.length
     const done = new Set(attempts.map((a) => `${a.kind}-${a.index}`)).size
-    const show = (type, question = 1) => { stopSpeaking(); setParams({ type, question }, { replace: true, preventScrollReset: true }) }
+    const show = (type, question = 1) => setParams({ type, question }, { replace: true, preventScrollReset: true })
 
     return (
         <>

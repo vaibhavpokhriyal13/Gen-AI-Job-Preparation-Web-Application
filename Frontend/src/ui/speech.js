@@ -5,16 +5,56 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
 export const canDictate = Boolean(Recognition)
 export const canSpeak = "speechSynthesis" in window
 
-export const stopSpeaking = () => window.speechSynthesis?.cancel()
+// What is being read aloud now. Only one thing speaks at a time.
+let current = null
 
-export function speak(text) {
-    if (!canSpeak || !text) return
+export const stopSpeaking = () => {
+    const stopped = current
+    current = null
+    window.speechSynthesis?.cancel()
+    stopped?.onDone(false)
+}
+
+/** Reads text aloud, then calls onDone(true) if it got to the end or onDone(false) if it was stopped. */
+function speak(text, onDone) {
     stopSpeaking()
     const words = new SpeechSynthesisUtterance(text)
     words.rate = 0.95
     const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith("en") && /Natural|Google|Samantha|Daniel/.test(v.name))
     if (voice) words.voice = voice
+    const mine = { words, onDone }
+    const finish = (reachedEnd) => {
+        if (current !== mine) return
+        current = null
+        onDone(reachedEnd)
+    }
+    // Online voices can begin after they were cancelled, so check again when the sound starts
+    words.onstart = () => { if (!current) window.speechSynthesis.cancel() }
+    words.onend = () => finish(true)
+    words.onerror = () => finish(false)
+    current = mine
     window.speechSynthesis.speak(words)
+}
+
+// Browsers can keep talking after a page is closed or reloaded
+window.addEventListener("pagehide", stopSpeaking)
+
+/** A voice that belongs to one screen: it goes quiet when you leave. */
+export function useVoice() {
+    const [speaking, setSpeaking] = useState(false)
+
+    const say = useCallback((text, onDone) => {
+        if (!canSpeak || !text) return
+        speak(text, (reachedEnd) => {
+            setSpeaking(false)
+            onDone?.(reachedEnd)
+        })
+        setSpeaking(true)
+    }, [])
+
+    useEffect(() => stopSpeaking, [])
+
+    return { speaking, say }
 }
 
 const PROBLEMS = {

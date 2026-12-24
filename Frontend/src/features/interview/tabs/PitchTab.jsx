@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useOutletContext } from "react-router"
 import { PitchChair } from "../../../ui/art"
 import Waking from "../../../ui/Waking"
-import { canSpeak, speak, stopSpeaking } from "../../../ui/speech"
+import { canSpeak, stopSpeaking, useVoice } from "../../../ui/speech"
 import { errorText } from "../../../ui/text"
 import { getPitch } from "../services/interview.api"
 
@@ -25,6 +25,7 @@ const PitchTab = () => {
     const [error, setError] = useState("")
     const [time, setTime] = useState(0)
     const [running, setRunning] = useState(false)
+    const voice = useVoice()
 
     const load = useCallback((fresh) => getPitch(id, fresh)
         .then((d) => { setReport({ elevatorPitch: d.pitchData }); setTime(0) })
@@ -39,7 +40,6 @@ const PitchTab = () => {
         load(Boolean(pitch))
     }
 
-    useEffect(() => stopSpeaking, [])
     useEffect(() => {
         if (!running) return
         const began = Date.now() - time * 1000
@@ -92,7 +92,7 @@ const PitchTab = () => {
                     <div className="row">
                         <button type="button" className="btn btn--main" style={{ minWidth: 168 }} disabled={busy} onClick={toggle}>{running ? "Pause" : over ? "Rehearse again" : time ? "Keep going" : "Start rehearsal"}</button>
                         <button type="button" className="btn btn--line" disabled={!time} onClick={() => { setRunning(false); setTime(0) }}>Start over</button>
-                        {canSpeak && <button type="button" className="btn btn--line" onClick={() => { setRunning(false); speak(pitch.pitch) }}>Listen</button>}
+                        {canSpeak && <button type="button" className="btn btn--line" onClick={() => { setRunning(false); if (voice.speaking) stopSpeaking(); else voice.say(pitch.pitch) }}>{voice.speaking ? "Stop listening" : "Listen"}</button>}
                         <button type="button" className="btn btn--line" aria-busy={busy} disabled={busy} onClick={write}>{busy ? "Writing…" : "Write a new one"}</button>
                     </div>
                 </div>
